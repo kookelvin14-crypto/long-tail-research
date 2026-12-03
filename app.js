@@ -35,6 +35,8 @@ let ohlcvRows = [];
 let holderRows = [];
 let currentUpdatedAt = "Demo figures are illustrative";
 let pendingPoolAddress = "";
+const tokenLogoCache = new Map();
+const tokenLogoRequests = new Map();
 
 const demoPrices = [0.061, 0.062, 0.060, 0.064, 0.063, 0.066, 0.067, 0.065, 0.069, 0.071, 0.070, 0.073, 0.075, 0.073, 0.077, 0.078, 0.076, 0.079, 0.082, 0.080, 0.083, 0.082, 0.085, 0.087, 0.084, 0.086, 0.089, 0.087, 0.091, 0.093];
 
@@ -266,6 +268,41 @@ async function apiRequest(route, payload) {
     throw new Error(result.message || `The request failed with status ${response.status}.`);
   }
   return result;
+}
+
+async function fetchTokenLogo(tokenAddress) {
+  if (tokenLogoCache.has(tokenAddress)) return tokenLogoCache.get(tokenAddress);
+  if (tokenLogoRequests.has(tokenAddress)) return tokenLogoRequests.get(tokenAddress);
+
+  const request = apiRequest("/api/token-logo", { tokenAddress })
+    .then((payload) => {
+      const imageUrl = safeTokenImageUrl(payload.data?.attributes?.image_url);
+      tokenLogoCache.set(tokenAddress, imageUrl);
+      return imageUrl;
+    })
+    .catch(() => "")
+    .finally(() => tokenLogoRequests.delete(tokenAddress));
+
+  tokenLogoRequests.set(tokenAddress, request);
+  return request;
+}
+
+async function hydrateTokenLogos(poolResults) {
+  const addresses = new Set(poolResults
+    .filter((pool) => !safeTokenImageUrl(pool.imageUrl) && pool.tokenAddress)
+    .map((pool) => pool.tokenAddress));
+
+  await Promise.all([...addresses].map(async (tokenAddress) => {
+    const imageUrl = await fetchTokenLogo(tokenAddress);
+    if (!imageUrl) return;
+    poolResults.forEach((pool) => {
+      if (pool.tokenAddress === tokenAddress && !safeTokenImageUrl(pool.imageUrl)) {
+        pool.imageUrl = imageUrl;
+      }
+    });
+  }));
+
+  if (pools === poolResults) renderAll();
 }
 
 function currentPool() {
@@ -702,6 +739,7 @@ async function searchLive(query) {
     setDataState("Live CoinGecko data", "live");
     showMessage(`Found ${pools.length} pool${pools.length === 1 ? "" : "s"}. Select one to inspect its brief.`, "success");
     renderAll();
+    void hydrateTokenLogos(pools);
     await selectPool(selectedIndex);
   } catch (error) {
     showMessage(error.message || "CoinGecko could not complete this search. Try again.", "error");

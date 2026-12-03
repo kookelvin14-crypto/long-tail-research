@@ -119,6 +119,13 @@ async function handleApi(request, response, pathname) {
       return;
     }
 
+    if (pathname === "/api/token-logo") {
+      const token = requireAddress(body.tokenAddress, "token address");
+      const url = new URL(`${API_BASE}/onchain/networks/solana/tokens/${encodeURIComponent(token)}`);
+      await forwardToCoinGecko(url, apiKey, response);
+      return;
+    }
+
     if (pathname === "/api/ohlcv") {
       const pool = requireAddress(body.poolAddress, "pool address");
       const token = typeof body.tokenAddress === "string" ? body.tokenAddress.trim() : "";
