@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: long-tail-research
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: HOST
+        value: 0.0.0.0

@@ -1,0 +1,9 @@
+{
+  "name": "long-tail-research",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Solana token research brief prototype using CoinGecko API data.",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
