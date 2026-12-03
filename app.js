@@ -168,6 +168,31 @@ function shortenAddress(address) {
   return `${value.slice(0, 6)}…${value.slice(-5)}`;
 }
 
+function safeTokenImageUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function tokenLogoMarkup(pool, classes = "") {
+  const monogram = String(pool.symbol || pool.tokenName || "??").slice(0, 2).toUpperCase();
+  const imageUrl = safeTokenImageUrl(pool.imageUrl);
+  return `<span class="pool-monogram ${classes}" aria-hidden="true">
+    <span class="pool-monogram-fallback">${escapeHtml(monogram)}</span>
+    ${imageUrl ? `<img class="pool-logo-image" data-token-logo src="${escapeHtml(imageUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ""}
+  </span>`;
+}
+
+function bindTokenLogoFallback(container) {
+  container.querySelectorAll("[data-token-logo]").forEach((image) => {
+    image.addEventListener("error", () => image.remove(), { once: true });
+  });
+}
+
 function timeLabel() {
   return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date());
 }
@@ -210,6 +235,7 @@ function parsePoolResults(payload, query) {
       id: pool.id,
       tokenName: chosen.name || "Unknown token",
       symbol: chosen.symbol || "—",
+      imageUrl: chosen.image_url || chosen.imageUrl || "",
       tokenAddress,
       tokenSide: chosen.side,
       poolAddress: attributes.address || "",
@@ -268,10 +294,9 @@ function renderTable() {
     const change = numeric(currentChange(pool));
     const transactions = currentTransactions(pool);
     const colorClass = change === null ? "" : change >= 0 ? "positive" : "negative";
-    const monogram = String(pool.symbol || pool.tokenName || "??").slice(0, 2).toUpperCase();
     return `<tr class="${index === selectedIndex ? "selected-row" : ""}">
       <td><button class="pool-select" type="button" data-pool-index="${index}" aria-label="Open ${escapeHtml(pool.tokenName)} pool brief">
-        <span class="pool-monogram tone-${index % 4}" aria-hidden="true">${escapeHtml(monogram)}</span>
+        ${tokenLogoMarkup(pool, `tone-${index % 4}`)}
         <span class="pool-copy">
           <span class="pool-title">${escapeHtml(pool.tokenName)} <span class="pool-symbol">${escapeHtml(pool.symbol)}</span></span>
           <span class="pool-detail">${escapeHtml(pool.poolName)} <span class="pool-separator">·</span> ${escapeHtml(pool.dexName)}</span>
@@ -284,6 +309,7 @@ function renderTable() {
     </tr>`;
   }).join("");
 
+  bindTokenLogoFallback(elements.resultsBody);
   elements.resultsBody.querySelectorAll("[data-pool-index]").forEach((button) => {
     button.addEventListener("click", () => selectPool(Number(button.dataset.poolIndex)));
   });
@@ -562,10 +588,14 @@ function renderBrief() {
   const tokenAddress = pool.tokenAddress || "Address not available";
   elements.tokenHeading.innerHTML = `
     <div class="token-ident">
-      <div class="token-title-line"><strong>${escapeHtml(pool.tokenName)}</strong><span>${escapeHtml(pool.symbol)}</span></div>
-      <span class="token-address">${escapeHtml(tokenAddress)}</span>
+      ${tokenLogoMarkup(pool, "token-logo-large")}
+      <div class="token-copy">
+        <div class="token-title-line"><strong>${escapeHtml(pool.tokenName)}</strong><span>${escapeHtml(pool.symbol)}</span></div>
+        <span class="token-address">${escapeHtml(tokenAddress)}</span>
+      </div>
     </div>
     <span class="pool-badge">${escapeHtml(pool.poolName)}</span>`;
+  bindTokenLogoFallback(elements.tokenHeading);
 
   renderMeasures(pool);
   renderHolders();

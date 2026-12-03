@@ -682,7 +682,9 @@ body { background: var(--canvas); color: #142f2b; font-size: 14px; }
 .results-table tbody tr:hover { background: #f2f6ef; }
 .pool-select { display: flex; width: 100%; min-width: 0; align-items: center; gap: 11px; color: #173b32; }
 .pool-select:hover .pool-title { text-decoration: none; }
-.pool-monogram { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border: 1px solid rgba(23,61,53,.12); border-radius: 12px; background: #dfece0; color: #285941; font-family: "Space Grotesk", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: -.04em; }
+.pool-monogram { position: relative; display: grid; width: 38px; height: 38px; flex: none; place-items: center; overflow: hidden; border: 1px solid rgba(23,61,53,.12); border-radius: 12px; background: #dfece0; color: #285941; font-family: "Space Grotesk", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: -.04em; }
+.pool-monogram-fallback { display: grid; width: 100%; height: 100%; place-items: center; }
+.pool-logo-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fffefa; }
 .pool-monogram.tone-1 { color: #6f4d27; border-color: #ecd8b9; background: #f5ead8; }
 .pool-monogram.tone-2 { color: #455a82; border-color: #d9deee; background: #e8ebf5; }
 .pool-monogram.tone-3 { color: #724d61; border-color: #e6d8e2; background: #f2e9ef; }
@@ -707,6 +709,9 @@ body { background: var(--canvas); color: #142f2b; font-size: 14px; }
 .text-action svg { width: 16px; height: 16px; }
 .text-action:hover { color: #113d30; border-color: #afc8b3; background: #edf4e9; }
 .token-heading-row { padding: 17px 0 15px; border-top-color: #e4e8e0; }
+.token-ident { display: flex; align-items: center; gap: 13px; }
+.token-copy { display: grid; min-width: 0; gap: 4px; }
+.token-heading-row .token-logo-large { width: 54px; height: 54px; border-radius: 16px; font-size: 14px; }
 .token-title-line strong { color: #163d32; font-family: "Space Grotesk", sans-serif; font-size: 24px; }
 .token-title-line span { color: #75877b; font-family: "IBM Plex Mono", monospace; font-size: 10px; }
 .token-address { color: #788b80; font-size: 10px; }
@@ -833,6 +838,7 @@ body { background: var(--canvas); color: #142f2b; font-size: 14px; }
   .results-table .optional-mobile { display: none; }
   .pool-select { gap: 7px; }
   .pool-monogram { width: 30px; height: 30px; border-radius: 9px; font-size: 9px; }
+  .token-heading-row .token-logo-large { width: 46px; height: 46px; border-radius: 14px; font-size: 12px; }
   .pool-title { font-size: 9px; }
   .pool-symbol { margin-left: 1px; font-size: 7px; }
   .pool-detail { font-size: 8px; }
