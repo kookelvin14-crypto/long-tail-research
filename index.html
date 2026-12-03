@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#173a35">
-    <meta name="description" content="Explore Solana token activity with clear evidence, time ranges, and data notes.">
-    <title>Long Tail Research</title>
+    <meta name="description" content="Explore long-tail Solana tokens through DEX pools, price history, swap activity, liquidity, and holder snapshots. Build a research brief you can share.">
+    <title>Solana Token Research · Long Tail</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -26,7 +26,7 @@
           </span>
           <span class="brand-copy">
             <strong>Long Tail</strong>
-            <span>Research desk</span>
+            <span>Solana research desk</span>
           </span>
         </a>
 
@@ -70,8 +70,9 @@
 
         <section class="page-heading" id="research">
           <div>
-            <h1>Token research</h1>
-            <p>Look up a Solana token and see the evidence behind its activity.</p>
+            <div class="page-eyebrow">LONG-TAIL MARKET RESEARCH</div>
+            <h1>Solana token research</h1>
+            <p>Explore a token’s DEX pools, price history, swaps, liquidity, and holders. Turn the data into a clear brief you can check and share.</p>
           </div>
           <div id="data-state" class="data-state demo-state">
             <span class="state-mark" aria-hidden="true"></span>
@@ -86,7 +87,7 @@
               <path d="m13 13 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
             </svg>
             <span class="sr-only">Search by token name, symbol, or mint address</span>
-            <input id="token-query" type="search" placeholder="Search token name, symbol, or mint address" autocomplete="off">
+            <input id="token-query" type="search" placeholder="Search a token name, symbol, or mint address" autocomplete="off">
           </label>
           <button class="search-button" id="search-button" type="submit">
             <span>Search token</span>
@@ -106,10 +107,10 @@
           <section class="primary-column" aria-label="Search results and activity">
             <div class="section-topline">
               <div>
-                <h2>Pool results</h2>
+                <h2>DEX pool results</h2>
                 <p id="results-caption">Illustrative pools for the example report</p>
               </div>
-              <div class="period-switch" role="group" aria-label="Market data period">
+              <div class="period-switch" role="group" aria-label="Pool activity window">
                 <button type="button" data-period="h1" aria-pressed="false">1h</button>
                 <button type="button" data-period="h6" aria-pressed="false">6h</button>
                 <button type="button" data-period="h24" aria-pressed="true">24h</button>
@@ -120,11 +121,11 @@
               <table class="results-table">
                 <thead>
                   <tr>
-                    <th scope="col">Token and pool</th>
+                    <th scope="col">Token / DEX pool</th>
                     <th scope="col">Price move</th>
-                    <th scope="col">Volume</th>
-                    <th scope="col">Reserve</th>
-                    <th scope="col">Buyers / sellers</th>
+                    <th scope="col">DEX volume</th>
+                    <th class="optional-mobile" scope="col">Reserve</th>
+                    <th class="optional-mobile" scope="col">Buyers / sellers</th>
                   </tr>
                 </thead>
                 <tbody id="results-body"></tbody>
@@ -138,8 +139,14 @@
                   <p id="brief-subtitle">Select a pool to inspect its current data.</p>
                 </div>
                 <div class="brief-actions">
-                  <button class="text-action" id="copy-link" type="button">Copy brief link</button>
-                  <button class="text-action" id="download-csv" type="button">Download CSV</button>
+                  <button class="text-action" id="copy-link" type="button">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="1.6" stroke="currentColor" stroke-width="1.4"/><path d="M13 6V4.8c0-.9-.7-1.6-1.6-1.6H5.5c-.9 0-1.6.7-1.6 1.6v8.4c0 .9.7 1.6 1.6 1.6H7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    <span>Copy brief link</span>
+                  </button>
+                  <button class="text-action" id="download-csv" type="button">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.5v8.1m0 0 3.1-3.1M10 11.6 6.9 8.5M4.2 13.5v2.2c0 .7.5 1.2 1.2 1.2h9.2c.7 0 1.2-.5 1.2-1.2v-2.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>Download CSV</span>
+                  </button>
                 </div>
               </div>
 
@@ -150,15 +157,33 @@
               <section class="chart-panel" aria-labelledby="chart-title">
                 <div class="chart-heading">
                   <div>
-                    <h3 id="chart-title">Price and pool activity</h3>
-                    <p id="chart-caption">Daily close and volume from the selected pool</p>
+                    <h3 id="chart-title">Price and volume</h3>
+                    <p id="chart-caption">Daily OHLC candles and reported DEX volume</p>
                   </div>
-                  <div class="chart-controls" role="group" aria-label="Chart time range">
+                  <div class="chart-controls" id="chart-controls" role="group" aria-label="Price chart time range">
                     <button type="button" data-chart-range="7" aria-pressed="false">7 days</button>
                     <button type="button" data-chart-range="30" aria-pressed="true">30 days</button>
                   </div>
                 </div>
-                <div class="chart-legend" aria-hidden="true">
+                <div class="analytics-views" role="group" aria-label="Choose an analytics view">
+                  <button class="analytics-view" type="button" data-analytics-view="price" aria-label="Price history" aria-pressed="true">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.3 15.8V4.2M3.3 15.8h13.4M5.4 12.8l3.1-3.4 2.7 1.9 4.1-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 6.3h2.5v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>Price</span>
+                  </button>
+                  <button class="analytics-view" type="button" data-analytics-view="flow" aria-label="DEX trading flow" aria-pressed="false">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 6h10.2l-2.6-2.6M13.7 6l-2.6 2.6M16.5 14H6.3l2.6-2.6M6.3 14l2.6 2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>DEX flow</span>
+                  </button>
+                  <button class="analytics-view" type="button" data-analytics-view="liquidity" aria-label="Pool liquidity and depth" aria-pressed="false">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.8c-2.4 3.1-4.5 5.6-4.5 8.2a4.5 4.5 0 0 0 9 0c0-2.6-2.1-5.1-4.5-8.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.7 12.2c.2 1.2 1 2 2.2 2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    <span>Pool depth</span>
+                  </button>
+                  <button class="analytics-view" type="button" data-analytics-view="holders" aria-label="Holder concentration" aria-pressed="false">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="7.1" cy="7" r="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.8 16c.3-2.6 1.9-4 4.3-4s4 1.4 4.3 4M13 5.2a2.2 2.2 0 0 1 0 4.2m1.5 2.7c1.6.6 2.5 1.8 2.7 3.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    <span>Holders</span>
+                  </button>
+                </div>
+                <div class="chart-legend" id="chart-legend" aria-live="polite">
                   <span><i class="legend-line"></i>Price in USD</span>
                   <span><i class="legend-bar"></i>Pool volume</span>
                 </div>
@@ -186,7 +211,7 @@
             <section class="holders-panel">
               <div class="panel-heading holders-heading">
                 <div>
-                  <h2>Top addresses</h2>
+                  <h2>Holder concentration</h2>
                   <p>Share of supply in the provider snapshot</p>
                 </div>
                 <span class="beta-label">Beta data</span>
@@ -203,7 +228,11 @@
                   <dd>Reported USD trade volume during the selected period. It does not prove unique human demand.</dd>
                 </div>
                 <div>
-                  <dt>Reserve</dt>
+                  <dt>OHLCV history</dt>
+                  <dd>Open, high, low, close, and volume observations. The chart plots daily candles alongside reported pool volume.</dd>
+                </div>
+                <div>
+                  <dt>Pool reserve</dt>
                   <dd>Current USD value reported for this pool. It is not a guaranteed exit price.</dd>
                 </div>
                 <div>

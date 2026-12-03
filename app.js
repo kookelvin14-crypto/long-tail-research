@@ -11,6 +11,9 @@ const elements = {
   briefSubtitle: document.querySelector("#brief-subtitle"),
   tokenHeading: document.querySelector("#token-heading-row"),
   measureStrip: document.querySelector("#measure-strip"),
+  chartTitle: document.querySelector("#chart-title"),
+  chartControls: document.querySelector("#chart-controls"),
+  chartLegend: document.querySelector("#chart-legend"),
   chartFrame: document.querySelector("#chart-frame"),
   chartCaption: document.querySelector("#chart-caption"),
   chartFootnote: document.querySelector("#chart-footnote"),
@@ -26,6 +29,7 @@ let pools = [];
 let selectedIndex = 0;
 let activePeriod = "h24";
 let chartDays = 30;
+let analyticsView = "price";
 let isDemo = true;
 let ohlcvRows = [];
 let holderRows = [];
@@ -125,6 +129,7 @@ function escapeHtml(value) {
 }
 
 function numeric(value) {
+  if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -255,7 +260,7 @@ function currentTransactions(pool) {
 
 function renderTable() {
   if (!pools.length) {
-    elements.resultsBody.innerHTML = '<tr class="empty-row"><td colspan="5">No Solana pools matched this search. Check the spelling or try the mint address.</td></tr>';
+    elements.resultsBody.innerHTML = '<tr class="empty-row"><td colspan="5">No Solana DEX pools matched this search. Check the spelling or try the mint address.</td></tr>';
     return;
   }
 
@@ -270,8 +275,8 @@ function renderTable() {
       </button></td>
       <td><span class="value-main ${colorClass}">${formatPct(change)}</span></td>
       <td><span class="value-main">${compactUsd(currentVolume(pool))}</span><span class="value-note">reported ${activePeriod.replace("h", "")} window</span></td>
-      <td><span class="value-main">${compactUsd(pool.reserve)}</span></td>
-      <td><span class="value-main">${formatCount(transactions.buyers)} / ${formatCount(transactions.sellers)}</span><span class="value-note">provider counts</span></td>
+      <td class="optional-mobile"><span class="value-main">${compactUsd(pool.reserve)}</span></td>
+      <td class="optional-mobile"><span class="value-main">${formatCount(transactions.buyers)} / ${formatCount(transactions.sellers)}</span><span class="value-note">provider counts</span></td>
     </tr>`;
   }).join("");
 
@@ -335,6 +340,7 @@ function drawChart(rows) {
   }
 
   const visible = rows.slice(-chartDays);
+  const hasOhlc = visible.length > 0 && visible.every((row) => [row.open, row.high, row.low, row.close].every(Number.isFinite));
   const width = 680;
   const height = 218;
   const left = 45;
@@ -343,26 +349,37 @@ function drawChart(rows) {
   const bottom = 28;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
-  const prices = visible.map((row) => row.close).filter(Number.isFinite);
+  const priceAreaHeight = plotHeight * .72;
+  const prices = visible.flatMap((row) => hasOhlc ? [row.low, row.high] : [row.close]).filter(Number.isFinite);
   const volumes = visible.map((row) => row.volume).filter(Number.isFinite);
   const minPrice = Math.min(...prices);
   const maxPrice = Math.max(...prices);
   const priceSpan = Math.max(maxPrice - minPrice, Math.abs(maxPrice) * .04, 0.0000001);
   const maxVolume = Math.max(...volumes, 1);
   const step = plotWidth / Math.max(visible.length, 1);
+  const yForPrice = (price) => top + (maxPrice - price) / priceSpan * priceAreaHeight;
   const points = visible.map((row, index) => {
     const x = left + step * index + step / 2;
-    const y = top + (maxPrice - row.close) / priceSpan * plotHeight;
+    const y = yForPrice(row.close);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(" ");
   const bars = visible.map((row, index) => {
     const x = left + step * index + step * .18;
     const barWidth = Math.max(2, step * .64);
-    const barHeight = Math.max(2, (row.volume / maxVolume) * plotHeight * .36);
+    const volume = numeric(row.volume) || 0;
+    const barHeight = (volume / maxVolume) * plotHeight * .22;
     return `<rect x="${x.toFixed(1)}" y="${(top + plotHeight - barHeight).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="2" fill="#dcebe4"/>`;
   }).join("");
+  const candles = visible.map((row, index) => {
+    const x = left + step * index + step / 2;
+    const color = row.close >= row.open ? "#2d806f" : "#d99555";
+    const bodyTop = Math.min(yForPrice(row.open), yForPrice(row.close));
+    const bodyHeight = Math.max(1.5, Math.abs(yForPrice(row.open) - yForPrice(row.close)));
+    const candleWidth = Math.max(3, Math.min(11, step * .58));
+    return `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${yForPrice(row.high).toFixed(1)}" y2="${yForPrice(row.low).toFixed(1)}" stroke="${color}" stroke-width="1.2"/><rect x="${(x - candleWidth / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${candleWidth.toFixed(1)}" height="${bodyHeight.toFixed(1)}" rx="1" fill="${color}"/>`;
+  }).join("");
   const grid = [0, 1, 2, 3].map((index) => {
-    const y = top + (plotHeight / 3) * index;
+    const y = top + (priceAreaHeight / 3) * index;
     const label = maxPrice - (priceSpan / 3) * index;
     return `<line x1="${left}" x2="${width - right}" y1="${y}" y2="${y}" stroke="#e9efec" stroke-width="1"/><text x="0" y="${y + 3}" fill="#819088" font-size="9" font-family="IBM Plex Mono, Consolas, monospace">${escapeHtml(preciseUsd(label))}</text>`;
   }).join("");
@@ -375,9 +392,148 @@ function drawChart(rows) {
     { x: width - right, date: lastDate, anchor: "end" }
   ].map(({ x, date, anchor }) => `<text x="${x}" y="${height - 5}" text-anchor="${anchor}" fill="#819088" font-size="9" font-family="Manrope, Segoe UI, sans-serif">${date.toLocaleDateString("en", { month: "short", day: "numeric" })}</text>`).join("");
 
-  elements.chartFrame.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Daily price and volume for ${escapeHtml(currentPool()?.tokenName || "the selected token")}">
-    ${grid}${bars}<polyline points="${points}" fill="none" stroke="#2d806f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${labels}
+  const priceMarks = hasOhlc
+    ? candles
+    : `<polyline points="${points}" fill="none" stroke="#2d806f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const chartType = hasOhlc ? "Daily OHLC candles" : "Daily close prices";
+  elements.chartFrame.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${chartType} and volume for ${escapeHtml(currentPool()?.tokenName || "the selected token")}">
+    ${grid}${bars}${priceMarks}${labels}
   </svg>`;
+}
+
+function renderMetricBar(label, value, kind, maximum) {
+  const amount = numeric(value);
+  const width = amount === null ? 0 : Math.max(0, Math.min(100, (amount / maximum) * 100));
+  return '<div class="metric-bar-row">' +
+    '<div class="metric-bar-heading"><span>' + escapeHtml(label) + '</span><strong>' + formatCount(amount) + '</strong></div>' +
+    '<div class="metric-bar-track" role="img" aria-label="' + escapeHtml(label + ': ' + formatCount(amount)) + '">' +
+      '<span class="metric-bar-fill ' + kind + '" style="width:' + width + '%"></span>' +
+    '</div></div>';
+}
+
+function drawFlowChart(pool) {
+  const transactions = currentTransactions(pool);
+  const buys = numeric(transactions.buys);
+  const sells = numeric(transactions.sells);
+  if (buys === null && sells === null) {
+    elements.chartFrame.innerHTML = '<div class="chart-empty">Transaction flow is not available for this pool and period.</div>';
+    return;
+  }
+
+  const buyCount = buys || 0;
+  const sellCount = sells || 0;
+  const total = buyCount + sellCount;
+  const maximum = Math.max(buyCount, sellCount, 1);
+  const buyShare = total ? (buyCount / total) * 100 : null;
+  elements.chartFrame.innerHTML = '<div class="analytics-viz flow-viz">' +
+    '<div class="viz-kpi"><span class="viz-label">Buy share of reported swaps</span>' +
+    '<strong>' + (buyShare === null ? 'Not available' : buyShare.toFixed(1) + '%') + '</strong>' +
+    '<span class="viz-caption">Buys ÷ (buys + sells) for the selected period</span></div>' +
+    '<div class="metric-bars">' +
+      renderMetricBar('Buy transactions', buys, 'buy', maximum) +
+      renderMetricBar('Sell transactions', sells, 'sell', maximum) +
+    '</div><div class="flow-participants">' +
+      '<div><span>Buyer addresses</span><strong>' + formatCount(transactions.buyers) + '</strong></div>' +
+      '<div><span>Seller addresses</span><strong>' + formatCount(transactions.sellers) + '</strong></div>' +
+    '</div></div>';
+}
+
+function drawLiquidityChart(pool) {
+  const volume = numeric(currentVolume(pool));
+  const reserve = numeric(pool.reserve);
+  if (volume === null && reserve === null) {
+    elements.chartFrame.innerHTML = '<div class="chart-empty">Volume and reserve data are not available for this pool.</div>';
+    return;
+  }
+
+  const maximum = Math.max(volume || 0, reserve || 0, 1);
+  const ratio = volume !== null && reserve > 0 ? volume / reserve : null;
+  elements.chartFrame.innerHTML = '<div class="analytics-viz liquidity-viz">' +
+    '<div class="viz-kpi"><span class="viz-label">Volume / current reserve</span>' +
+    '<strong>' + (ratio === null ? 'Not available' : ratio.toFixed(2) + '×') + '</strong>' +
+    '<span class="viz-caption">Context ratio for the selected period</span></div>' +
+    '<div class="metric-bars">' +
+      renderMetricBar('Reported volume · period total', volume, 'volume', maximum) +
+      renderMetricBar('Pool reserve · current snapshot', reserve, 'reserve', maximum) +
+    '</div><p class="viz-caveat">Volume is a time-based flow; reserve is a current snapshot. This ratio does not guarantee an exit price.</p>' +
+    '</div>';
+}
+
+function drawHolderChart() {
+  if (!holderRows.length) {
+    elements.chartFrame.innerHTML = '<div class="chart-empty">Holder data is not available for this token or API plan.</div>';
+    return;
+  }
+
+  const top = holderRows.slice(0, 5);
+  const share = top.reduce((sum, holder) => sum + (numeric(holder.percentage) || 0), 0);
+  const rows = top.map((holder, index) => {
+    const percent = Math.max(0, Math.min(100, numeric(holder.percentage) || 0));
+    const label = holder.label || 'Address ' + (index + 1);
+    const address = shortenAddress(holder.address);
+    return '<div class="holder-view-row"><div class="holder-view-heading">' +
+      '<span><i class="holder-key key-' + (index + 1) + '"></i>' + escapeHtml(label) + ' · ' + escapeHtml(address) + '</span>' +
+      '<strong>' + percent.toFixed(2) + '%</strong></div>' +
+      '<div class="metric-bar-track" role="img" aria-label="' + escapeHtml(label + ' holds ' + percent.toFixed(2) + ' percent') + '">' +
+      '<span class="metric-bar-fill holder-fill key-' + (index + 1) + '" style="width:' + percent + '%"></span></div></div>';
+  }).join('');
+
+  elements.chartFrame.innerHTML = '<div class="analytics-viz holders-viz">' +
+    '<div class="viz-kpi"><span class="viz-label">Combined top-five share</span><strong>' + share.toFixed(1) + '%</strong>' +
+    '<span class="viz-caption">Provider snapshot across ' + top.length + ' addresses</span></div>' +
+    '<div class="holder-view-list">' + rows + '</div></div>';
+}
+
+function setChartLegend(items) {
+  elements.chartLegend.innerHTML = items.map((item) =>
+    '<span><i class="legend-' + item[0] + '"></i>' + escapeHtml(item[1]) + '</span>'
+  ).join('');
+}
+
+function renderAnalytics(pool) {
+  document.querySelectorAll('[data-analytics-view]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.analyticsView === analyticsView));
+  });
+  elements.chartControls.hidden = analyticsView !== 'price';
+
+  if (analyticsView === 'flow') {
+    elements.chartTitle.textContent = 'DEX trading flow';
+    elements.chartCaption.textContent = 'CoinGecko-reported swaps · ' + activePeriod.replace('h', '') + ' hour window';
+    setChartLegend([['buy', 'Buy transactions'], ['sell', 'Sell transactions']]);
+    elements.chartFootnote.textContent = isDemo
+      ? 'Illustrative sample. Buyer and seller counts are provider-style examples, not people.'
+      : 'CoinGecko-reported swaps and address counts. Addresses are not confirmed people.';
+    drawFlowChart(pool);
+    return;
+  }
+
+  if (analyticsView === 'liquidity') {
+    elements.chartTitle.textContent = 'Liquidity context';
+    elements.chartCaption.textContent = 'Period DEX volume compared with the pool’s current reserve';
+    setChartLegend([['volume', 'Period volume'], ['reserve', 'Current reserve']]);
+    elements.chartFootnote.textContent = 'A flow-to-snapshot comparison, not a guaranteed exit price.';
+    drawLiquidityChart(pool);
+    return;
+  }
+
+  if (analyticsView === 'holders') {
+    elements.chartTitle.textContent = 'Holder concentration';
+    elements.chartCaption.textContent = 'Share of supply in the provider’s top-address snapshot';
+    setChartLegend([['holder', 'Share by address']]);
+    elements.chartFootnote.textContent = 'Addresses are not people; pool and program accounts may affect this view.';
+    drawHolderChart();
+    return;
+  }
+
+  elements.chartTitle.textContent = 'Price and volume';
+  const visibleHistory = (pool.history || []).slice(-chartDays);
+  const hasOhlc = visibleHistory.length > 0 && visibleHistory.every((row) => [row.open, row.high, row.low, row.close].every(Number.isFinite));
+  elements.chartCaption.textContent = hasOhlc ? 'Daily OHLC candles and reported DEX volume' : 'Daily close and reported DEX volume';
+  setChartLegend(hasOhlc ? [['candle', 'OHLC candle'], ['bar', 'Pool volume']] : [['line', 'Close price'], ['bar', 'Pool volume']]);
+  elements.chartFootnote.textContent = isDemo
+    ? 'Illustrative sample. No live data is connected.'
+    : 'CoinGecko API · ' + chartDays + ' daily observations requested · ' + currentUpdatedAt;
+  drawChart(pool.history || []);
 }
 
 function renderBrief() {
@@ -387,6 +543,11 @@ function renderBrief() {
     elements.tokenHeading.innerHTML = "";
     elements.measureStrip.innerHTML = "";
     elements.chartFrame.innerHTML = '<div class="chart-empty">Search for a token or load the example to see a report.</div>';
+    elements.chartTitle.textContent = "Analytics";
+    elements.chartCaption.textContent = "Search for a token to explore its data.";
+    elements.chartLegend.innerHTML = "";
+    elements.chartControls.hidden = analyticsView !== "price";
+    elements.chartFootnote.textContent = "";
     elements.observations.innerHTML = "";
     elements.ratioNote.textContent = "";
     renderHolders();
@@ -404,9 +565,7 @@ function renderBrief() {
 
   renderMeasures(pool);
   renderHolders();
-  drawChart(pool.history || []);
-  elements.chartCaption.textContent = isDemo ? "Illustrative daily close and pool volume" : "Daily close and volume from the selected pool";
-  elements.chartFootnote.textContent = isDemo ? "Illustrative sample. No live data is connected." : `CoinGecko API · ${chartDays} daily observations requested · ${currentUpdatedAt}`;
+  renderAnalytics(pool);
 }
 
 function renderAll() {
@@ -427,6 +586,11 @@ function setChartDays(days) {
   document.querySelectorAll("[data-chart-range]").forEach((button) => {
     button.setAttribute("aria-pressed", String(Number(button.dataset.chartRange) === chartDays));
   });
+  renderBrief();
+}
+
+function setAnalyticsView(view) {
+  analyticsView = view;
   renderBrief();
 }
 
@@ -454,7 +618,7 @@ async function selectPool(index) {
   }).then((payload) => {
     const list = payload.data?.attributes?.ohlcv_list || [];
     pool.history = list.map((row) => ({
-      timestamp: Number(row[0]), open: Number(row[1]), high: Number(row[2]), low: Number(row[3]), close: Number(row[4]), volume: Number(row[5])
+      timestamp: numeric(row[0]), open: numeric(row[1]), high: numeric(row[2]), low: numeric(row[3]), close: numeric(row[4]), volume: numeric(row[5])
     })).filter((row) => Number.isFinite(row.timestamp) && Number.isFinite(row.close)).sort((a, b) => a.timestamp - b.timestamp);
   }).catch(() => {
     pool.history = [];
@@ -484,7 +648,7 @@ async function searchLive(query) {
       ohlcvRows = [];
       selectedIndex = 0;
       currentUpdatedAt = timeLabel();
-      elements.resultsCaption.textContent = "No pools returned for this Solana search";
+      elements.resultsCaption.textContent = "No DEX pools returned for this Solana search";
       setDataState("Live search · no results", "live");
       showMessage("No Solana pools matched this search. Try a different token name or mint address.");
       renderAll();
@@ -500,7 +664,7 @@ async function searchLive(query) {
     holderRows = [];
     ohlcvRows = [];
     currentUpdatedAt = timeLabel();
-    elements.resultsCaption.textContent = `${pools.length} Solana pool${pools.length === 1 ? "" : "s"} returned by CoinGecko`;
+    elements.resultsCaption.textContent = `${pools.length} Solana DEX pool${pools.length === 1 ? "" : "s"} returned by CoinGecko`;
     setDataState("Live CoinGecko data", "live");
     showMessage(`Found ${pools.length} pool${pools.length === 1 ? "" : "s"}. Select one to inspect its brief.`, "success");
     renderAll();
@@ -519,12 +683,13 @@ function loadExample() {
   selectedIndex = 0;
   activePeriod = "h24";
   chartDays = 30;
+  analyticsView = "price";
   isDemo = true;
   holderRows = pools[0].holders.map((percentage, index) => ({ label: `Sample address ${index + 1}`, address: `Sample address ${index + 1}`, percentage }));
   ohlcvRows = pools[0].history;
   currentUpdatedAt = "Demo figures are illustrative";
   elements.tokenQuery.value = "";
-  elements.resultsCaption.textContent = "Illustrative pools for the example report";
+  elements.resultsCaption.textContent = "Illustrative Solana DEX pools for the example report";
   document.querySelectorAll("[data-period]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.period === "h24")));
   document.querySelectorAll("[data-chart-range]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.chartRange === "30")));
   setDataState("Illustrative demo data", "demo");
@@ -575,10 +740,20 @@ async function copyBriefLink() {
     return;
   }
   const url = new URL(window.location.href);
-  url.hash = isDemo ? "demo" : `token=${encodeURIComponent(pool.tokenAddress)}&pool=${encodeURIComponent(pool.poolAddress)}`;
+  if (isDemo) {
+    url.hash = "demo";
+  } else {
+    url.hash = new URLSearchParams({
+      token: pool.tokenAddress,
+      pool: pool.poolAddress,
+      period: activePeriod,
+      view: analyticsView,
+      days: String(chartDays)
+    }).toString();
+  }
   try {
     await navigator.clipboard.writeText(url.toString());
-    showMessage("Brief link copied. Live searches use this site's configured CoinGecko access.", "success");
+    showMessage("Research link copied with this pool, time window, and analytics view.", "success");
   } catch {
     showMessage("Clipboard access is unavailable. Copy the page address from your browser.", "error");
   }
@@ -599,11 +774,21 @@ elements.downloadCsv.addEventListener("click", downloadCsv);
 elements.copyLink.addEventListener("click", copyBriefLink);
 document.querySelectorAll("[data-period]").forEach((button) => button.addEventListener("click", () => setPeriod(button.dataset.period)));
 document.querySelectorAll("[data-chart-range]").forEach((button) => button.addEventListener("click", () => setChartDays(button.dataset.chartRange)));
+document.querySelectorAll("[data-analytics-view]").forEach((button) => button.addEventListener("click", () => setAnalyticsView(button.dataset.analyticsView)));
 
 loadExample();
 const sharedBrief = new URLSearchParams(window.location.hash.slice(1));
 if (sharedBrief.has("token")) {
   elements.tokenQuery.value = sharedBrief.get("token") || "";
   pendingPoolAddress = sharedBrief.get("pool") || "";
-  showMessage("Shared brief loaded. Search to refresh its live evidence.");
+  const sharedPeriod = sharedBrief.get("period");
+  const sharedView = sharedBrief.get("view");
+  const sharedDays = Number(sharedBrief.get("days"));
+  if (["h1", "h6", "h24"].includes(sharedPeriod)) activePeriod = sharedPeriod;
+  if (["price", "flow", "liquidity", "holders"].includes(sharedView)) analyticsView = sharedView;
+  if ([7, 30].includes(sharedDays)) chartDays = sharedDays;
+  document.querySelectorAll("[data-period]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.period === activePeriod)));
+  document.querySelectorAll("[data-chart-range]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.chartRange) === chartDays)));
+  renderAll();
+  showMessage("Shared research view ready. Search to refresh this token’s live evidence.");
 }

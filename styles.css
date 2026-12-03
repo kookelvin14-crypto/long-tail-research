@@ -172,8 +172,9 @@ a { color: inherit; text-underline-offset: 3px; }
 }
 
 h1, h2, h3, p { margin-top: 0; }
+.page-eyebrow { margin-bottom: 8px; color: #43816f; font-size: 9px; font-weight: 800; letter-spacing: .14em; }
 h1 { margin-bottom: 7px; color: var(--pine-deep); font-size: clamp(25px, 2.3vw, 34px); font-weight: 800; letter-spacing: -.055em; line-height: 1.12; }
-.page-heading p { margin-bottom: 0; color: var(--slate); font-size: 13px; line-height: 1.55; }
+.page-heading p { max-width: 66ch; margin-bottom: 0; color: var(--slate); font-size: 13px; line-height: 1.6; }
 
 .data-state {
   display: inline-flex;
@@ -311,6 +312,9 @@ h1 { margin-bottom: 7px; color: var(--pine-deep); font-size: clamp(25px, 2.3vw, 
 .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-line { width: 13px; height: 2px; border-radius: 2px; background: var(--river); }
 .legend-bar { width: 8px; height: 8px; border-radius: 2px; background: #d8e9e2; }
+.legend-candle { position: relative; width: 12px; height: 12px; }
+.legend-candle::before { position: absolute; top: 0; left: 5px; width: 1px; height: 12px; background: #2d806f; content: ""; }
+.legend-candle::after { position: absolute; top: 3px; left: 2px; width: 7px; height: 6px; border: 1px solid #fcfdfc; border-radius: 1px; background: #2d806f; content: ""; }
 .chart-frame { min-height: 214px; margin-top: 5px; }
 .chart-frame svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-footnote { min-height: 22px; padding-top: 5px; color: #87948e; font-size: 8px; }
@@ -398,7 +402,7 @@ h1 { margin-bottom: 7px; color: var(--pine-deep); font-size: clamp(25px, 2.3vw, 
   .workspace { padding: 0 14px 20px; }
   .topbar { display: block; padding: 13px 0 12px; }
   .breadcrumb { margin-bottom: 0; }
-  .page-heading { align-items: flex-start; padding-top: 21px; }
+  .page-heading { flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 21px; }
   .page-heading p { max-width: 35ch; font-size: 11px; }
   .data-state { padding: 6px 8px; font-size: 8px; }
   .search-row { display: grid; grid-template-columns: 1fr auto; }
@@ -430,4 +434,111 @@ h1 { margin-bottom: 7px; color: var(--pine-deep); font-size: clamp(25px, 2.3vw, 
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+.text-action { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.text-action svg { width: 15px; height: 15px; flex: none; }
+.text-action span { text-decoration: underline; text-underline-offset: 3px; }
+
+.analytics-views {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 15px 0 12px;
+}
+
+.analytics-view {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  color: #667970;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #f8faf9;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.analytics-view svg { width: 17px; height: 17px; flex: none; color: var(--river); }
+.analytics-view:hover { color: var(--pine); border-color: #b5cdc2; background: #f1f7f4; }
+.analytics-view[aria-pressed="true"] { color: var(--pine); border-color: #a8c9bc; background: var(--river-soft); }
+.analytics-view[aria-pressed="true"] svg { color: #246b59; }
+
+.chart-heading h3 { font-size: 14px; }
+.chart-heading p { font-size: 10px; line-height: 1.5; }
+.chart-controls button { min-height: 30px; padding: 0 10px; font-size: 10px; }
+.chart-controls[hidden] { display: none; }
+.chart-legend { flex-wrap: wrap; font-size: 10px; }
+.chart-legend i { display: inline-block; flex: none; }
+.legend-buy, .legend-volume { width: 9px; height: 9px; border-radius: 3px; background: #3e9278; }
+.legend-sell, .legend-reserve { width: 9px; height: 9px; border-radius: 3px; background: #d99555; }
+.legend-holder { width: 9px; height: 9px; border-radius: 3px; background: #2d806f; }
+
+.analytics-viz { display: grid; gap: 21px; padding: 15px 10px 13px; }
+.viz-kpi { display: grid; gap: 5px; justify-items: start; }
+.viz-label { color: var(--slate); font-size: 11px; font-weight: 700; }
+.viz-kpi strong { color: var(--pine); font-size: 28px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+.viz-caption { color: #7a8982; font-size: 10px; line-height: 1.45; }
+.metric-bars { display: grid; gap: 17px; }
+.metric-bar-row { display: grid; gap: 8px; }
+.metric-bar-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: #536961; font-size: 11px; }
+.metric-bar-heading strong { color: var(--pine); font-family: "IBM Plex Mono", Consolas, monospace; font-size: 11px; font-weight: 600; }
+.metric-bar-track { height: 9px; overflow: hidden; border-radius: 99px; background: #e9efec; }
+.metric-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--river); transition: width 180ms ease; }
+.metric-bar-fill.buy, .holder-fill.key-1 { background: #2d806f; }
+.metric-bar-fill.sell, .holder-fill.key-2 { background: #d99555; }
+.metric-bar-fill.volume, .holder-fill.key-3 { background: #659f8b; }
+.metric-bar-fill.reserve, .holder-fill.key-4 { background: #a5c5b7; }
+.holder-fill.key-5 { background: #c3d9ce; }
+.flow-participants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.flow-participants div { display: grid; gap: 5px; }
+.flow-participants span { color: #7a8982; font-size: 10px; }
+.flow-participants strong { color: var(--pine); font-family: "IBM Plex Mono", Consolas, monospace; font-size: 15px; }
+.viz-caveat { margin: 0; padding-top: 13px; color: #73827b; border-top: 1px solid var(--line); font-size: 10px; line-height: 1.55; }
+.holder-view-list { display: grid; gap: 14px; }
+.holder-view-row { display: grid; gap: 7px; }
+.holder-view-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #64756e; font-size: 10px; }
+.holder-view-heading span { display: flex; min-width: 0; align-items: center; gap: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holder-view-heading strong { flex: none; color: var(--pine); font-family: "IBM Plex Mono", Consolas, monospace; font-size: 10px; }
+.holder-key { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #2d806f; }
+.holder-key.key-2 { background: #d99555; }
+.holder-key.key-3 { background: #659f8b; }
+.holder-key.key-4 { background: #a5c5b7; }
+.holder-key.key-5 { background: #c3d9ce; }
+
+@media (max-width: 600px) {
+  .analytics-views { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 13px; }
+  .analytics-view { min-height: 42px; font-size: 12px; }
+  .chart-heading { flex-direction: column; align-items: stretch; gap: 9px; }
+  .chart-controls { align-self: flex-start; }
+  .chart-heading h3 { font-size: 16px; }
+  .chart-heading p { max-width: none; font-size: 11px; }
+  .chart-legend { gap: 12px; margin-top: 12px; font-size: 10px; }
+  .analytics-viz { gap: 18px; padding: 14px 4px 10px; }
+  .viz-kpi strong { font-size: 26px; }
+  .metric-bar-heading { font-size: 10px; }
+  .flow-participants span, .viz-caption, .viz-caveat { font-size: 10px; }
+  .results-table { min-width: 0; table-layout: fixed; }
+  .table-wrap { overflow-x: hidden; }
+  .results-table th, .results-table td { padding: 9px 5px; font-size: 10px; white-space: normal; overflow-wrap: anywhere; }
+  .results-table th:first-child, .results-table td:first-child { padding-left: 8px; }
+  .results-table th:nth-child(1), .results-table td:nth-child(1) { width: 48%; }
+  .results-table th:nth-child(2), .results-table td:nth-child(2) { width: 22%; }
+  .results-table th:nth-child(3), .results-table td:nth-child(3) { width: 30%; }
+  .results-table .optional-mobile { display: none; }
+  .pool-select { width: 100%; min-width: 0; }
+  .pool-title { font-size: 10px; }
+  .pool-detail { font-size: 9px; }
+  .value-main { font-size: 10px; }
+  .value-note { font-size: 9px; }
+  .measure-label { font-size: 10px; }
+  .measure-caption { font-size: 9px; line-height: 1.4; }
+  .chart-footnote { font-size: 9px; line-height: 1.45; }
+  .text-action { font-size: 10px; }
+  .page-footer { font-size: 9px; }
 }
