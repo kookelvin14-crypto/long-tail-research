@@ -8,7 +8,7 @@
     <title>Solana Token Research · Long Tail</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./styles.css">
     <script src="./app.js" defer></script>
   </head>
@@ -69,14 +69,32 @@
         </header>
 
         <section class="page-heading" id="research">
-          <div>
-            <div class="page-eyebrow">LONG-TAIL MARKET RESEARCH</div>
-            <h1>Solana token research</h1>
-            <p>Explore a token’s DEX pools, price history, swaps, liquidity, and holders. Turn the data into a clear brief you can check and share.</p>
+          <div class="hero-copy">
+            <div class="page-eyebrow"><span class="eyebrow-mark"></span> LONG-TAIL MARKET RESEARCH</div>
+            <h1>Read the<br>long tail.</h1>
+            <p>Find the story beneath the token ticker. Explore Solana DEX pools, price history, trade flow, liquidity, and holders in one clear research brief.</p>
           </div>
-          <div id="data-state" class="data-state demo-state">
-            <span class="state-mark" aria-hidden="true"></span>
-            <span>Illustrative demo data</span>
+          <div class="hero-side">
+            <div id="data-state" class="data-state demo-state">
+              <span class="state-mark" aria-hidden="true"></span>
+              <span>Illustrative demo data</span>
+            </div>
+            <svg class="hero-graphic" viewBox="0 0 440 220" fill="none" aria-hidden="true">
+              <path class="hero-grid-line" d="M8 36H430M8 86H430M8 136H430M8 186H430"/>
+              <path class="hero-grid-line" d="M58 16V202M138 16V202M218 16V202M298 16V202M378 16V202"/>
+              <path class="hero-tail-line" d="M17 43C69 44 86 54 118 70C151 87 169 110 207 124C244 138 275 148 306 158C347 171 381 177 423 182"/>
+              <path class="hero-tail-line hero-tail-line-secondary" d="M18 66C78 65 104 77 137 91C172 107 193 128 232 141C275 155 332 165 421 191"/>
+              <circle class="hero-node hero-node-bright" cx="118" cy="70" r="5"/>
+              <circle class="hero-node" cx="207" cy="124" r="4"/>
+              <circle class="hero-node" cx="306" cy="158" r="4"/>
+              <circle class="hero-node hero-node-bright" cx="423" cy="182" r="5"/>
+              <rect class="hero-bar" x="26" y="156" width="8" height="30" rx="4"/>
+              <rect class="hero-bar" x="43" y="143" width="8" height="43" rx="4"/>
+              <rect class="hero-bar" x="60" y="166" width="8" height="20" rx="4"/>
+              <rect class="hero-bar" x="78" y="150" width="8" height="36" rx="4"/>
+              <rect class="hero-bar" x="96" y="171" width="8" height="15" rx="4"/>
+            </svg>
+            <div class="hero-caption"><span>DATA, WITH CONTEXT</span><span>SEARCH · COMPARE · SHARE</span></div>
           </div>
         </section>
 
@@ -98,7 +116,7 @@
 
         <div class="demo-banner" id="demo-banner" role="note">
           <span class="demo-tag">Sample</span>
-          <span>Names and figures are fictional. Search for live data when it is enabled for this site.</span>
+          <span>Sample names and figures are fictional. Search a token for live CoinGecko data.</span>
         </div>
 
         <p class="form-message" id="form-message" role="status" aria-live="polite"></p>

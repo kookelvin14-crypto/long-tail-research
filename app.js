@@ -268,13 +268,17 @@ function renderTable() {
     const change = numeric(currentChange(pool));
     const transactions = currentTransactions(pool);
     const colorClass = change === null ? "" : change >= 0 ? "positive" : "negative";
+    const monogram = String(pool.symbol || pool.tokenName || "??").slice(0, 2).toUpperCase();
     return `<tr class="${index === selectedIndex ? "selected-row" : ""}">
       <td><button class="pool-select" type="button" data-pool-index="${index}" aria-label="Open ${escapeHtml(pool.tokenName)} pool brief">
-        <span class="pool-title">${escapeHtml(pool.tokenName)} <span class="pool-detail">${escapeHtml(pool.symbol)}</span></span>
-        <span class="pool-detail">${escapeHtml(pool.poolName)} · ${escapeHtml(pool.dexName)}</span>
+        <span class="pool-monogram tone-${index % 4}" aria-hidden="true">${escapeHtml(monogram)}</span>
+        <span class="pool-copy">
+          <span class="pool-title">${escapeHtml(pool.tokenName)} <span class="pool-symbol">${escapeHtml(pool.symbol)}</span></span>
+          <span class="pool-detail">${escapeHtml(pool.poolName)} <span class="pool-separator">·</span> ${escapeHtml(pool.dexName)}</span>
+        </span>
       </button></td>
       <td><span class="value-main ${colorClass}">${formatPct(change)}</span></td>
-      <td><span class="value-main">${compactUsd(currentVolume(pool))}</span><span class="value-note">reported ${activePeriod.replace("h", "")} window</span></td>
+      <td><span class="value-main">${compactUsd(currentVolume(pool))}</span><span class="value-note">reported ${activePeriod.slice(1)}h window</span></td>
       <td class="optional-mobile"><span class="value-main">${compactUsd(pool.reserve)}</span></td>
       <td class="optional-mobile"><span class="value-main">${formatCount(transactions.buyers)} / ${formatCount(transactions.sellers)}</span><span class="value-note">provider counts</span></td>
     </tr>`;
