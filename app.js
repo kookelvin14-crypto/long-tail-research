@@ -35,6 +35,7 @@ let ohlcvRows = [];
 let holderRows = [];
 let currentUpdatedAt = "Demo figures are illustrative";
 let pendingPoolAddress = "";
+const API_BASE_URL = "https://long-tail-research.onrender.com";
 const tokenLogoCache = new Map();
 const tokenLogoRequests = new Map();
 
@@ -258,7 +259,7 @@ function parsePoolResults(payload, query) {
 }
 
 async function apiRequest(route, payload) {
-  const response = await fetch(route, {
+  const response = await fetch(`${API_BASE_URL}${route}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)

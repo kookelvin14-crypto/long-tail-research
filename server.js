@@ -18,8 +18,9 @@ const mimeTypes = {
   ".ico": "image/x-icon"
 };
 
-function sendJson(response, status, payload) {
+function sendJson(response, status, payload, extraHeaders = {}) {
   response.writeHead(status, {
+    ...extraHeaders,
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff"
@@ -68,7 +69,18 @@ function requireAddress(value, label) {
   return address;
 }
 
-async function forwardToCoinGecko(url, apiKey, response) {
+function apiCorsHeaders(request) {
+  const origin = request.headers.origin || "";
+  const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return origin && allowedOrigins.includes(origin)
+    ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" }
+    : {};
+}
+
+async function forwardToCoinGecko(url, apiKey, response, corsHeaders) {
   const upstream = await fetch(url, {
     headers: {
       accept: "application/json",
@@ -89,16 +101,33 @@ async function forwardToCoinGecko(url, apiKey, response) {
     const message = payload?.status?.error_message || payload?.error || payload?.message;
     sendJson(response, upstream.status, {
       message: typeof message === "string" ? message : "CoinGecko could not complete this request."
-    });
+    }, corsHeaders);
     return;
   }
 
-  sendJson(response, 200, payload);
+  sendJson(response, 200, payload, corsHeaders);
 }
 
 async function handleApi(request, response, pathname) {
+  const corsHeaders = apiCorsHeaders(request);
+
+  if (request.method === "OPTIONS") {
+    if (!corsHeaders["Access-Control-Allow-Origin"]) {
+      sendJson(response, 403, { message: "This site is not allowed to use the API." });
+      return;
+    }
+    response.writeHead(204, {
+      ...corsHeaders,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Max-Age": "600"
+    });
+    response.end();
+    return;
+  }
+
   if (request.method !== "POST") {
-    sendJson(response, 405, { message: "Use POST for API requests." });
+    sendJson(response, 405, { message: "Use POST for API requests." }, corsHeaders);
     return;
   }
 
@@ -115,14 +144,14 @@ async function handleApi(request, response, pathname) {
       url.searchParams.set("network", "solana");
       url.searchParams.set("include", "base_token,quote_token,dex");
       url.searchParams.set("page", "1");
-      await forwardToCoinGecko(url, apiKey, response);
+      await forwardToCoinGecko(url, apiKey, response, corsHeaders);
       return;
     }
 
     if (pathname === "/api/token-logo") {
       const token = requireAddress(body.tokenAddress, "token address");
       const url = new URL(`${API_BASE}/onchain/networks/solana/tokens/${encodeURIComponent(token)}`);
-      await forwardToCoinGecko(url, apiKey, response);
+      await forwardToCoinGecko(url, apiKey, response, corsHeaders);
       return;
     }
 
@@ -133,7 +162,7 @@ async function handleApi(request, response, pathname) {
       url.searchParams.set("limit", "30");
       url.searchParams.set("currency", "usd");
       if (token) url.searchParams.set("token", requireAddress(token, "token address"));
-      await forwardToCoinGecko(url, apiKey, response);
+      await forwardToCoinGecko(url, apiKey, response, corsHeaders);
       return;
     }
 
@@ -141,14 +170,14 @@ async function handleApi(request, response, pathname) {
       const token = requireAddress(body.tokenAddress, "token address");
       const url = new URL(`${API_BASE}/onchain/networks/solana/tokens/${encodeURIComponent(token)}/top_holders`);
       url.searchParams.set("holders", "10");
-      await forwardToCoinGecko(url, apiKey, response);
+      await forwardToCoinGecko(url, apiKey, response, corsHeaders);
       return;
     }
 
-    sendJson(response, 404, { message: "API route not found." });
+    sendJson(response, 404, { message: "API route not found." }, corsHeaders);
   } catch (error) {
     if (!response.headersSent && !response.destroyed) {
-      sendJson(response, error.statusCode || 400, { message: error.message || "The request could not be completed." });
+      sendJson(response, error.statusCode || 400, { message: error.message || "The request could not be completed." }, corsHeaders);
     }
   }
 }
