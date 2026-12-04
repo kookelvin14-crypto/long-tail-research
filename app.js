@@ -609,15 +609,16 @@ function renderMeasures(pool) {
   const participationText = buyers === null || sellers === null
     ? "The provider did not return buyer and seller counts for this period."
     : `The provider reports ${formatCount(buyers)} buyers and ${formatCount(sellers)} sellers for this pool. These are provider counts, not verified people.`;
+  const activityAvailable = buyers !== null && sellers !== null;
 
   elements.observations.innerHTML = `
-    <div class="observation"><strong>${change !== null && change > 0 ? "Price moved up" : change !== null && change < 0 ? "Price moved down" : "Price change"}</strong><p>${escapeHtml(changeText)}</p></div>
-    <div class="observation"><strong>Pool activity</strong><p>${escapeHtml(participationText)}</p></div>`;
+    <div class="observation"><div class="observation-heading"><strong>${change !== null && change > 0 ? "Price moved up" : change !== null && change < 0 ? "Price moved down" : "Price change"}</strong><span class="insight-tag ${change === null ? "watch" : "info"}">${change === null ? "Watch" : "Info"}</span></div><p>${escapeHtml(changeText)}</p></div>
+    <div class="observation"><div class="observation-heading"><strong>Pool activity</strong><span class="insight-tag ${activityAvailable ? "info" : "watch"}">${activityAvailable ? "Info" : "Watch"}</span></div><p>${escapeHtml(participationText)}</p></div>`;
 
   if (ratio === null) {
-    elements.ratioNote.textContent = "The volume to reserve comparison is unavailable for this pool.";
+    elements.ratioNote.innerHTML = '<span class="insight-tag watch">Watch</span><p>The volume to reserve comparison is unavailable for this pool.</p>';
   } else {
-    elements.ratioNote.textContent = `Reported volume is ${ratio.toFixed(2)} times the pool's current reserve over this period. This compares a time-based flow with a current snapshot. It does not prove unique demand or a repeatable exit price.`;
+    elements.ratioNote.innerHTML = `<span class="insight-tag caution">Caution</span><p>Reported volume is ${ratio.toFixed(2)} times the pool's current reserve over this period. This compares a time-based flow with a current snapshot. It does not prove unique demand or a repeatable exit price.</p>`;
   }
 }
 
@@ -627,7 +628,7 @@ function renderHolders() {
     return;
   }
 
-  const top = holderRows.slice(0, 5);
+  const top = holderRows.slice(0, 10);
   const share = top.reduce((sum, holder) => sum + (numeric(holder.percentage) || 0), 0);
   elements.holdersContent.innerHTML = `
     <div class="holder-summary"><strong>${share.toFixed(1)}%</strong><span>combined share of top ${top.length} addresses</span></div>
