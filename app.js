@@ -86,12 +86,13 @@ function makeDemoPools() {
   return [
     {
       id: "demo-pool-a",
-      tokenName: "Morrow",
-      symbol: "MRW",
-      tokenAddress: "Sample mint address",
+      tokenName: "Bonk",
+      symbol: "BONK",
+      imageUrl: "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587",
+      tokenAddress: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
       tokenSide: "base",
       poolAddress: "Sample pool address",
-      poolName: "Morrow / SOL",
+      poolName: "BONK / SOL",
       dexName: "Raydium",
       price: 0.093,
       priceChange: { h1: 1.8, h6: 4.1, h24: 6.4 },
@@ -108,12 +109,13 @@ function makeDemoPools() {
     },
     {
       id: "demo-pool-b",
-      tokenName: "Fern Index",
-      symbol: "FERN",
-      tokenAddress: "Sample mint address",
+      tokenName: "Jupiter",
+      symbol: "JUP",
+      imageUrl: "https://coin-images.coingecko.com/coins/images/34188/large/jup.png?1704266489",
+      tokenAddress: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
       tokenSide: "base",
       poolAddress: "Sample pool address",
-      poolName: "FERN / USDC",
+      poolName: "JUP / USDC",
       dexName: "Orca",
       price: 1.24,
       priceChange: { h1: -0.4, h6: 1.7, h24: 2.3 },
@@ -130,12 +132,13 @@ function makeDemoPools() {
     },
     {
       id: "demo-pool-c",
-      tokenName: "Kiln Works",
-      symbol: "KILN",
-      tokenAddress: "Sample mint address",
+      tokenName: "Raydium",
+      symbol: "RAY",
+      imageUrl: "https://coin-images.coingecko.com/coins/images/13928/large/PSigc4ie_400x400.jpg?1696513668",
+      tokenAddress: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
       tokenSide: "base",
       poolAddress: "Sample pool address",
-      poolName: "KILN / SOL",
+      poolName: "RAY / SOL",
       dexName: "Meteora",
       price: 0.0186,
       priceChange: { h1: 0.2, h6: -2.6, h24: -3.1 },
@@ -1038,11 +1041,11 @@ function loadExample() {
   ohlcvRows = pools[0].history;
   currentUpdatedAt = "Demo figures are illustrative";
   elements.tokenQuery.value = "";
-  elements.resultsCaption.textContent = "Illustrative Solana DEX pools for the example report";
+  elements.resultsCaption.textContent = "Illustrative sample metrics · real token names and logos";
   document.querySelectorAll("[data-period]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.period === "h24")));
   document.querySelectorAll("[data-chart-range]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.chartRange === "30")));
   setDataState("Illustrative demo data", "demo");
-  showMessage("Example loaded. Every name and figure is fictional.");
+  showMessage("Example loaded. Token names and logos are real; the market figures are illustrative.");
   renderAll();
 }
 
