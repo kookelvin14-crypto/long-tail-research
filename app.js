@@ -8,6 +8,24 @@ const elements = {
   demoBanner: document.querySelector("#demo-banner"),
   resultsCaption: document.querySelector("#results-caption"),
   resultsBody: document.querySelector("#results-body"),
+  mobileResultsBody: document.querySelector("#mobile-results-body"),
+  marketPools: document.querySelector("#market-pools"),
+  marketVolume: document.querySelector("#market-volume"),
+  marketUpdated: document.querySelector("#market-updated"),
+  highlightContext: document.querySelector("#highlight-context"),
+  highlightLists: [...document.querySelectorAll("[data-highlight-list]")],
+  paginationCaption: document.querySelector("#pool-pagination-caption"),
+  pageSize: document.querySelector("#page-size"),
+  pagePrev: document.querySelector("#page-prev"),
+  pageNext: document.querySelector("#page-next"),
+  pageNumber: document.querySelector("#page-number"),
+  dexFilter: document.querySelector("#dex-filter"),
+  themeToggle: document.querySelector("#theme-toggle"),
+  mobileMenuButton: document.querySelector("#mobile-menu-button"),
+  mobileNav: document.querySelector("#mobile-nav"),
+  watchlistCount: document.querySelector("#watchlist-count"),
+  recentSection: document.querySelector("#recent-section"),
+  recentTokens: document.querySelector("#recent-tokens"),
   briefSubtitle: document.querySelector("#brief-subtitle"),
   tokenHeading: document.querySelector("#token-heading-row"),
   measureStrip: document.querySelector("#measure-strip"),
@@ -35,6 +53,16 @@ let ohlcvRows = [];
 let holderRows = [];
 let currentUpdatedAt = "Demo figures are illustrative";
 let pendingPoolAddress = "";
+let activePoolFilter = "all";
+let sortKey = "rank";
+let sortDirection = "ascending";
+let currentPage = 1;
+let pageSize = 10;
+const WATCHLIST_STORAGE_KEY = "long-tail-watchlist-v1";
+const RECENT_STORAGE_KEY = "long-tail-recent-v1";
+const THEME_STORAGE_KEY = "long-tail-theme-v1";
+let watchlist = readStoredList(WATCHLIST_STORAGE_KEY);
+let recentTokens = readStoredList(RECENT_STORAGE_KEY);
 const API_BASE_URL = "https://long-tail-research.onrender.com";
 const tokenLogoCache = new Map();
 const tokenLogoRequests = new Map();
@@ -131,6 +159,23 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function readStoredList(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredList(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    showMessage("This browser is not saving local preferences.", "error");
+  }
+}
+
 function numeric(value) {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
@@ -151,6 +196,13 @@ function preciseUsd(value) {
   if (amount === null) return "Not available";
   const digits = amount < 0.01 ? 6 : amount < 1 ? 4 : 2;
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits }).format(amount);
+}
+
+function tableUsd(value, compact = false) {
+  const amount = numeric(value);
+  if (amount === null) return '<span class="value-main unavailable" title="Not returned by this data source">—</span>';
+  const formatted = compact ? compactUsd(amount) : preciseUsd(amount);
+  return `<span class="value-main" title="${preciseUsd(amount)}">${formatted}</span>`;
 }
 
 function formatCount(value) {
@@ -322,35 +374,214 @@ function currentTransactions(pool) {
   return pool?.transactions?.[activePeriod] || {};
 }
 
-function renderTable() {
-  if (!pools.length) {
-    elements.resultsBody.innerHTML = '<tr class="empty-row"><td colspan="5">No Solana DEX pools matched this search. Check the spelling or try the mint address.</td></tr>';
-    return;
-  }
+function poolKey(pool) {
+  const address = String(pool?.tokenAddress || "");
+  return address && !address.toLowerCase().includes("sample") ? address.toLowerCase() : String(pool?.id || "");
+}
 
-  elements.resultsBody.innerHTML = pools.slice(0, 20).map((pool, index) => {
-    const change = numeric(currentChange(pool));
-    const transactions = currentTransactions(pool);
-    const colorClass = change === null ? "" : change >= 0 ? "positive" : "negative";
-    return `<tr class="${index === selectedIndex ? "selected-row" : ""}">
-      <td><button class="pool-select" type="button" data-pool-index="${index}" aria-label="Open ${escapeHtml(pool.tokenName)} pool brief">
-        ${tokenLogoMarkup(pool, `tone-${index % 4}`)}
-        <span class="pool-copy">
-          <span class="pool-title">${escapeHtml(pool.tokenName)} <span class="pool-symbol">${escapeHtml(pool.symbol)}</span></span>
-          <span class="pool-detail">${escapeHtml(pool.poolName)} <span class="pool-separator">·</span> ${escapeHtml(pool.dexName)}</span>
-        </span>
-      </button></td>
-      <td><span class="value-main ${colorClass}">${formatPct(change)}</span></td>
-      <td><span class="value-main">${compactUsd(currentVolume(pool))}</span><span class="value-note">reported ${activePeriod.slice(1)}h window</span></td>
-      <td class="optional-mobile"><span class="value-main">${compactUsd(pool.reserve)}</span></td>
-      <td class="optional-mobile"><span class="value-main">${formatCount(transactions.buyers)} / ${formatCount(transactions.sellers)}</span><span class="value-note">provider counts</span></td>
-    </tr>`;
-  }).join("");
+function isWatched(pool) {
+  return watchlist.includes(poolKey(pool));
+}
 
-  bindTokenLogoFallback(elements.resultsBody);
-  elements.resultsBody.querySelectorAll("[data-pool-index]").forEach((button) => {
-    button.addEventListener("click", () => selectPool(Number(button.dataset.poolIndex)));
+function updateWatchlistBadge() {
+  elements.watchlistCount.textContent = String(watchlist.length);
+  elements.watchlistCount.setAttribute("aria-label", `${watchlist.length} saved tokens`);
+}
+
+function toggleWatchlist(key) {
+  if (!key) return;
+  watchlist = watchlist.includes(key) ? watchlist.filter((item) => item !== key) : [...watchlist, key];
+  saveStoredList(WATCHLIST_STORAGE_KEY, watchlist);
+  renderAll();
+}
+
+function getChange7d(pool) {
+  const provided = numeric(pool?.priceChange?.d7 ?? pool?.priceChange?.d7_percentage);
+  if (provided !== null) return provided;
+  const rows = (pool?.history || []).filter((row) => Number.isFinite(numeric(row.close)));
+  if (rows.length < 2) return null;
+  const latest = rows[rows.length - 1];
+  const cutoff = numeric(latest.timestamp) - 7 * 86400;
+  const earlier = rows.find((row) => numeric(row.timestamp) >= cutoff) || rows[0];
+  const start = numeric(earlier.close);
+  const end = numeric(latest.close);
+  return start && end !== null ? ((end / start) - 1) * 100 : null;
+}
+
+function normalizedDex(pool) {
+  return String(pool?.dexName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function isNewPool(pool) {
+  const created = Date.parse(pool?.createdAt || "");
+  return Number.isFinite(created) && Date.now() - created <= 30 * 86400000;
+}
+
+function getFilteredPools() {
+  let visible = pools.map((pool, index) => ({ pool, index }));
+  if (activePoolFilter === "gainers") visible = visible.filter(({ pool }) => numeric(pool.priceChange?.h24) > 0);
+  if (activePoolFilter === "losers") visible = visible.filter(({ pool }) => numeric(pool.priceChange?.h24) < 0);
+  if (activePoolFilter === "new") visible = visible.filter(({ pool }) => isNewPool(pool));
+  if (activePoolFilter === "watchlist") visible = visible.filter(({ pool }) => isWatched(pool));
+  const selectedDex = elements.dexFilter.value;
+  if (selectedDex !== "all") visible = visible.filter(({ pool }) => normalizedDex(pool) === selectedDex.replace(/[^a-z0-9]/g, ""));
+
+  const valueFor = (pool) => ({
+    rank: pools.indexOf(pool), name: String(pool.tokenName || pool.symbol || "").toLowerCase(),
+    price: numeric(pool.price), h1: numeric(pool.priceChange?.h1), h24: numeric(pool.priceChange?.h24),
+    d7: getChange7d(pool), volume: numeric(pool.volume?.h24), reserve: numeric(pool.reserve),
+    new: Date.parse(pool.createdAt || "") || null
+  })[sortKey];
+
+  visible.sort((left, right) => {
+    const a = valueFor(left.pool);
+    const b = valueFor(right.pool);
+    if (a === null || a === undefined) return b === null || b === undefined ? 0 : 1;
+    if (b === null || b === undefined) return -1;
+    const comparison = typeof a === "string" ? a.localeCompare(b) : a - b;
+    return comparison * (sortDirection === "ascending" ? 1 : -1);
   });
+  return visible;
+}
+
+function sparklineMarkup(pool) {
+  const values = (pool.history || []).slice(-7).map((row) => numeric(row.close)).filter((value) => value !== null);
+  if (values.length < 2) return '<span class="sparkline-empty" title="Trend loads when this pool is opened">—</span>';
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const spread = high - low || Math.abs(high) * .01 || 1;
+  const points = values.map((value, index) => `${(index / (values.length - 1)) * 76 + 2},${24 - ((value - low) / spread) * 20}`).join(" ");
+  const trendClass = values.at(-1) >= values[0] ? "" : "negative";
+  return `<svg class="sparkline ${trendClass}" viewBox="0 0 80 28" role="img" aria-label="7 day price trend"><polyline points="${points}" fill="none" vector-effect="non-scaling-stroke"></polyline></svg>`;
+}
+
+function changeCell(value, compact = false) {
+  const amount = numeric(value);
+  if (amount === null) return '<span class="value-main unavailable" title="Not returned by this data source">—</span>';
+  const trend = amount >= 0 ? "positive" : "negative";
+  const arrow = compact ? (amount >= 0 ? "↑ " : "↓ ") : "";
+  return `<span class="value-main ${trend}">${arrow}${formatPct(amount)}</span>`;
+}
+
+function renderMarketRow(pool, rank, compact = false) {
+  const poolIndex = pools.indexOf(pool);
+  const key = poolKey(pool);
+  const starred = isWatched(pool);
+  const tx = pool.transactions?.h24 || {};
+  const selected = poolIndex === selectedIndex ? "selected-row" : "";
+  const buyerCount = numeric(tx.buyers) === null ? "—" : formatCount(tx.buyers);
+  const sellerCount = numeric(tx.sellers) === null ? "—" : formatCount(tx.sellers);
+  const star = `<button class="star-button" type="button" data-watch-key="${escapeHtml(key)}" aria-pressed="${starred}" aria-label="${starred ? "Remove" : "Add"} ${escapeHtml(pool.tokenName)} ${starred ? "from" : "to"} watchlist" title="${starred ? "Remove from" : "Add to"} watchlist"><svg viewBox="0 0 20 20" fill="${starred ? "currentColor" : "none"}" aria-hidden="true"><path d="m10 2.8 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7L10 2.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>`;
+  const token = `<button class="pool-select" type="button" data-pool-index="${poolIndex}" aria-label="Open ${escapeHtml(pool.tokenName)} pool details">
+    ${tokenLogoMarkup(pool, `tone-${rank % 4}`)}
+    <span class="pool-copy"><span class="pool-title">${escapeHtml(pool.tokenName)} <span class="pool-symbol">${escapeHtml(pool.symbol)}</span></span><span class="pool-detail">${escapeHtml(pool.poolName)} <span class="pool-separator">·</span> ${escapeHtml(pool.dexName)}</span></span>
+  </button>`;
+  if (compact) return `<tr class="${selected}"><td><div class="mobile-token-cell">${star}${token}</div></td><td>${tableUsd(pool.price)}</td><td>${changeCell(pool.priceChange?.h24, true)}</td><td>${sparklineMarkup(pool)}</td></tr>`;
+  return `<tr class="${selected}">
+    <td>${star}</td>
+    <td class="rank-cell">${rank}</td><td>${token}</td><td>${tableUsd(pool.price)}</td>
+    <td>${changeCell(pool.priceChange?.h1)}</td><td>${changeCell(pool.priceChange?.h24)}</td><td>${changeCell(getChange7d(pool))}</td>
+    <td>${tableUsd(pool.volume?.h24, true)}</td><td>${tableUsd(pool.reserve, true)}</td>
+    <td><span class="value-main" title="Buyers / sellers in last 24 hours">${buyerCount} / ${sellerCount}</span></td><td>${sparklineMarkup(pool)}</td>
+  </tr>`;
+}
+
+function highlightPools(kind, visible) {
+  const results = visible.map(({ pool }) => pool);
+  if (kind === "gainers") return results.filter((pool) => numeric(pool.priceChange?.h24) > 0).sort((a, b) => numeric(b.priceChange?.h24) - numeric(a.priceChange?.h24)).slice(0, 3);
+  if (kind === "volume") return [...results].sort((a, b) => (numeric(b.volume?.h24) ?? -Infinity) - (numeric(a.volume?.h24) ?? -Infinity)).slice(0, 3);
+  if (kind === "new") return results.filter(isNewPool).sort((a, b) => Date.parse(b.createdAt || "") - Date.parse(a.createdAt || "")).slice(0, 3);
+  return [...results].sort((a, b) => {
+    const trades = (pool) => (numeric(pool.transactions?.h24?.buys) || 0) + (numeric(pool.transactions?.h24?.sells) || 0);
+    return trades(b) - trades(a) || (numeric(b.volume?.h24) ?? 0) - (numeric(a.volume?.h24) ?? 0);
+  }).slice(0, 3);
+}
+
+function renderHighlights(visible) {
+  elements.highlightContext.textContent = isDemo ? "Sample data" : `${pools.length} search results`;
+  elements.highlightLists.forEach((list) => {
+    const kind = list.dataset.highlightList;
+    const items = highlightPools(kind, visible);
+    if (!items.length) {
+      list.innerHTML = `<span class="highlight-empty">${pools.length ? "No matching data in this view" : "Search for a token to see results"}</span>`;
+      return;
+    }
+    list.innerHTML = items.map((pool) => {
+      const index = pools.indexOf(pool);
+      const value = kind === "gainers" ? formatPct(pool.priceChange?.h24) : kind === "volume" ? (numeric(pool.volume?.h24) === null ? "—" : compactUsd(pool.volume?.h24)) : kind === "new" ? `${Math.max(0, Math.floor((Date.now() - Date.parse(pool.createdAt)) / 86400000))}d ago` : (numeric(pool.volume?.h24) === null ? "—" : compactUsd(pool.volume?.h24));
+      const color = kind === "gainers" ? "positive" : "";
+      return `<button class="highlight-row" type="button" data-pool-index="${index}" title="Open ${escapeHtml(pool.tokenName)} pool"><span class="highlight-logo">${tokenLogoMarkup(pool)}</span><span class="highlight-name">${escapeHtml(pool.tokenName)} <span class="highlight-symbol">${escapeHtml(pool.symbol)}</span></span><span class="highlight-value ${color}">${escapeHtml(value)}</span></button>`;
+    }).join("");
+    bindTokenLogoFallback(list);
+  });
+}
+
+function renderMarketSummary(visible) {
+  const volumes = pools.map((pool) => numeric(pool.volume?.h24)).filter((value) => value !== null);
+  const totalVolume = volumes.length ? volumes.reduce((sum, value) => sum + value, 0) : null;
+  elements.marketPools.textContent = String(visible.length);
+  elements.marketVolume.textContent = totalVolume === null ? "—" : compactUsd(totalVolume);
+  elements.marketVolume.title = totalVolume === null ? "No provider volume returned" : preciseUsd(totalVolume);
+  elements.marketUpdated.textContent = isDemo ? "Sample data" : currentUpdatedAt;
+  elements.updatedAt.textContent = isDemo ? "Sample figures · no live data" : `Updated ${currentUpdatedAt}`;
+}
+
+function renderRecentTokens() {
+  elements.recentTokens.innerHTML = recentTokens.slice(0, 6).map((token) => `<button class="recent-token" type="button" data-recent-address="${escapeHtml(token.address)}" data-recent-query="${escapeHtml(token.symbol || token.name)}" data-recent-pool="${escapeHtml(token.pool || "")}">${tokenLogoMarkup(token)}<span>${escapeHtml(token.name)}</span><strong>${escapeHtml(token.symbol)}</strong></button>`).join("");
+  elements.recentSection.hidden = recentTokens.length === 0;
+  bindTokenLogoFallback(elements.recentTokens);
+}
+
+function recordRecent(pool) {
+  if (isDemo || !pool.tokenAddress) return;
+  const key = poolKey(pool);
+  recentTokens = [{ key, address: pool.tokenAddress, name: pool.tokenName, symbol: pool.symbol, imageUrl: safeTokenImageUrl(pool.imageUrl), pool: pool.poolAddress }, ...recentTokens.filter((token) => token.key !== key)].slice(0, 8);
+  saveStoredList(RECENT_STORAGE_KEY, recentTokens);
+}
+
+function renderLoadingRows() {
+  const row = '<tr class="skeleton-row"><td colspan="11"><span></span></td></tr>';
+  elements.resultsBody.innerHTML = row.repeat(5);
+  elements.mobileResultsBody.innerHTML = '<tr class="skeleton-row"><td colspan="4"><span></span></td></tr>'.repeat(4);
+}
+
+function renderTable() {
+  const visible = getFilteredPools();
+  const pages = Math.max(1, Math.ceil(visible.length / pageSize));
+  currentPage = Math.min(currentPage, pages);
+  const start = (currentPage - 1) * pageSize;
+  const page = visible.slice(start, start + pageSize);
+  const emptyMessage = pools.length
+    ? "No pools match these filters. Try another DEX, filter or watchlist selection."
+    : "No Solana DEX pools matched this search. Check the spelling or try a mint address.";
+
+  elements.resultsBody.innerHTML = page.length
+    ? page.map(({ pool }, index) => renderMarketRow(pool, start + index + 1)).join("")
+    : `<tr class="empty-row"><td colspan="11">${emptyMessage}</td></tr>`;
+  elements.mobileResultsBody.innerHTML = page.length
+    ? page.map(({ pool }, index) => renderMarketRow(pool, start + index + 1, true)).join("")
+    : `<tr class="empty-row"><td colspan="4">${emptyMessage}</td></tr>`;
+  bindTokenLogoFallback(elements.resultsBody);
+  bindTokenLogoFallback(elements.mobileResultsBody);
+
+  const count = visible.length;
+  elements.paginationCaption.textContent = count ? `Showing ${start + 1}–${Math.min(start + pageSize, count)} of ${count} pools` : "Showing 0 pools";
+  elements.pageNumber.textContent = `${currentPage} / ${pages}`;
+  elements.pagePrev.disabled = currentPage <= 1;
+  elements.pageNext.disabled = currentPage >= pages;
+  elements.resultsCaption.textContent = count ? (isDemo ? "Illustrative example pools · fictional values" : `${count} pool${count === 1 ? "" : "s"} in this view · reported by CoinGecko`) : emptyMessage;
+  elements.paginationCaption.title = count === pools.length ? "Search-result pool count" : `${count} visible from ${pools.length} search-result pools`;
+  elements.highlightLists.forEach((list) => bindTokenLogoFallback(list));
+  document.querySelectorAll("[data-sort-key]").forEach((button) => {
+    button.closest("th")?.setAttribute("aria-sort", button.dataset.sortKey === sortKey ? sortDirection : "none");
+  });
+  document.querySelectorAll("[data-pool-filter]").forEach((button) => {
+    const active = button.dataset.poolFilter === activePoolFilter;
+    button.classList.toggle("active", active && button.classList.contains("filter-tab"));
+    if (button.classList.contains("filter-tab")) button.setAttribute("aria-pressed", String(active));
+  });
+  renderHighlights(visible);
+  renderMarketSummary(visible);
 }
 
 function renderMeasures(pool) {
@@ -642,7 +873,35 @@ function renderBrief() {
 
 function renderAll() {
   renderTable();
+  renderRecentTokens();
+  updateWatchlistBadge();
   renderBrief();
+}
+
+function setPoolFilter(filter) {
+  activePoolFilter = filter;
+  currentPage = 1;
+  renderAll();
+}
+
+function setSort(key) {
+  if (sortKey === key) {
+    sortDirection = sortDirection === "ascending" ? "descending" : "ascending";
+  } else {
+    sortKey = key;
+    sortDirection = key === "name" || key === "rank" ? "ascending" : "descending";
+  }
+  currentPage = 1;
+  renderTable();
+}
+
+function applyTheme(theme) {
+  const nextTheme = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = nextTheme;
+  elements.themeToggle.setAttribute("aria-label", `Switch to ${nextTheme === "dark" ? "light" : "dark"} mode`);
+  elements.themeToggle.title = `Switch to ${nextTheme === "dark" ? "light" : "dark"} mode`;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", nextTheme === "dark" ? "#0d1217" : "#ffffff");
+  try { localStorage.setItem(THEME_STORAGE_KEY, nextTheme); } catch { /* Theme still works for this page view. */ }
 }
 
 function setPeriod(period) {
@@ -670,6 +929,7 @@ async function selectPool(index) {
   selectedIndex = index;
   const pool = currentPool();
   if (!pool) return;
+  recordRecent(pool);
   ohlcvRows = pool.history || [];
   holderRows = (pool.holders || []).map((percentage, holderIndex) => ({
     label: `Sample address ${holderIndex + 1}`,
@@ -706,9 +966,13 @@ async function selectPool(index) {
 }
 
 async function searchLive(query) {
+  activePoolFilter = "all";
+  currentPage = 1;
+  elements.dexFilter.value = "all";
   elements.searchButton.disabled = true;
   elements.searchButton.querySelector("span").textContent = "Searching";
   showMessage("Searching CoinGecko for Solana pools…");
+  renderLoadingRows();
 
   try {
     const payload = await apiRequest("/api/search", { query });
@@ -743,6 +1007,7 @@ async function searchLive(query) {
     void hydrateTokenLogos(pools);
     await selectPool(selectedIndex);
   } catch (error) {
+    renderAll();
     showMessage(error.message || "CoinGecko could not complete this search. Try again.", "error");
   } finally {
     elements.searchButton.disabled = false;
@@ -758,6 +1023,11 @@ function loadExample() {
   chartDays = 30;
   analyticsView = "price";
   isDemo = true;
+  activePoolFilter = "all";
+  currentPage = 1;
+  sortKey = "rank";
+  sortDirection = "ascending";
+  elements.dexFilter.value = "all";
   holderRows = pools[0].holders.map((percentage, index) => ({ label: `Sample address ${index + 1}`, address: `Sample address ${index + 1}`, percentage }));
   ohlcvRows = pools[0].history;
   currentUpdatedAt = "Demo figures are illustrative";
@@ -845,10 +1115,78 @@ elements.searchForm.addEventListener("submit", (event) => {
 elements.sampleButton.addEventListener("click", loadExample);
 elements.downloadCsv.addEventListener("click", downloadCsv);
 elements.copyLink.addEventListener("click", copyBriefLink);
+elements.themeToggle.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+elements.mobileMenuButton.addEventListener("click", () => {
+  const opening = elements.mobileNav.hidden;
+  elements.mobileNav.hidden = !opening;
+  elements.mobileMenuButton.setAttribute("aria-expanded", String(opening));
+  elements.mobileMenuButton.setAttribute("aria-label", opening ? "Close navigation" : "Open navigation");
+});
+elements.dexFilter.addEventListener("change", () => { currentPage = 1; renderAll(); });
+elements.pageSize.addEventListener("change", () => {
+  pageSize = Number(elements.pageSize.value) || 10;
+  currentPage = 1;
+  renderTable();
+});
+elements.pagePrev.addEventListener("click", () => { currentPage = Math.max(1, currentPage - 1); renderTable(); });
+elements.pageNext.addEventListener("click", () => { currentPage += 1; renderTable(); });
+document.addEventListener("click", (event) => {
+  const star = event.target.closest("[data-watch-key]");
+  if (star) {
+    event.preventDefault();
+    toggleWatchlist(star.dataset.watchKey);
+    return;
+  }
+
+  const recent = event.target.closest("[data-recent-query]");
+  if (recent) {
+    elements.tokenQuery.value = recent.dataset.recentAddress || recent.dataset.recentQuery;
+    pendingPoolAddress = recent.dataset.recentPool || "";
+    void searchLive(elements.tokenQuery.value.trim());
+    return;
+  }
+
+  const poolButton = event.target.closest("[data-pool-index]");
+  if (poolButton) {
+    void selectPool(Number(poolButton.dataset.poolIndex));
+    return;
+  }
+
+  const filterLink = event.target.closest("[data-pool-filter]");
+  if (filterLink) {
+    setPoolFilter(filterLink.dataset.poolFilter);
+    if (elements.mobileNav.contains(filterLink)) {
+      elements.mobileNav.hidden = true;
+      elements.mobileMenuButton.setAttribute("aria-expanded", "false");
+      elements.mobileMenuButton.setAttribute("aria-label", "Open navigation");
+    }
+    return;
+  }
+
+  const sortButton = event.target.closest("[data-sort-key]");
+  if (sortButton) setSort(sortButton.dataset.sortKey);
+});
+document.querySelectorAll("[data-detail-tab]").forEach((tab) => tab.addEventListener("click", () => {
+  document.querySelectorAll("[data-detail-tab]").forEach((item) => {
+    const active = item === tab;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+}));
+document.addEventListener("keydown", (event) => {
+  const target = event.target;
+  const isEditing = target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  if (event.key === "/" && !isEditing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    elements.tokenQuery.focus();
+  }
+});
 document.querySelectorAll("[data-period]").forEach((button) => button.addEventListener("click", () => setPeriod(button.dataset.period)));
 document.querySelectorAll("[data-chart-range]").forEach((button) => button.addEventListener("click", () => setChartDays(button.dataset.chartRange)));
 document.querySelectorAll("[data-analytics-view]").forEach((button) => button.addEventListener("click", () => setAnalyticsView(button.dataset.analyticsView)));
 
+applyTheme((() => { try { return localStorage.getItem(THEME_STORAGE_KEY); } catch { return "light"; } })());
 loadExample();
 const sharedBrief = new URLSearchParams(window.location.hash.slice(1));
 if (sharedBrief.has("token")) {
