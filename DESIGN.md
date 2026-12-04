@@ -28,7 +28,7 @@ Use Inter with system sans-serif fallbacks and tabular numerals for values. Keep
 
 ## Components and behavior
 
-- Keep global data, search, highlights, filters, sortable market rows and paging easy to scan.
+- Keep market summary, search, highlights, filters, sortable market rows and paging easy to scan.
 - Show search-scoped pool facts as search results, never as a global market index.
 - Label the example set as fictional. Use an em dash for missing provider fields.
 - Keep the evidence brief, price and volume chart, observations, holder concentration and reading notes available from the results view.

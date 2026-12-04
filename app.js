@@ -374,6 +374,11 @@ function currentTransactions(pool) {
   return pool?.transactions?.[activePeriod] || {};
 }
 
+function periodLabel(period = activePeriod) {
+  const hours = Number(String(period).replace("h", ""));
+  return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+}
+
 function poolKey(pool) {
   const address = String(pool?.tokenAddress || "");
   return address && !address.toLowerCase().includes("sample") ? address.toLowerCase() : String(pool?.id || "");
@@ -594,13 +599,13 @@ function renderMeasures(pool) {
 
   elements.measureStrip.innerHTML = `
     <div class="measure"><span class="measure-label">Price in USD</span><strong class="measure-value">${preciseUsd(pool.price)}</strong><span class="measure-caption">selected pool token</span></div>
-    <div class="measure"><span class="measure-label">Price change</span><strong class="measure-value ${changeClass}">${formatPct(change)}</strong><span class="measure-caption">last ${activePeriod.replace("h", "")} hours</span></div>
+    <div class="measure"><span class="measure-label">Price change</span><strong class="measure-value ${changeClass}">${formatPct(change)}</strong><span class="measure-caption">last ${periodLabel()}</span></div>
     <div class="measure"><span class="measure-label">Reported volume</span><strong class="measure-value">${compactUsd(volume)}</strong><span class="measure-caption">selected period</span></div>
     <div class="measure"><span class="measure-label">Volume / reserve</span><strong class="measure-value">${ratio === null ? "Not available" : `${ratio.toFixed(2)}×`}</strong><span class="measure-caption">context ratio</span></div>`;
 
   const buyers = numeric(transactions.buyers);
   const sellers = numeric(transactions.sellers);
-  const changeText = change === null ? "Price change is not available for this period." : `Price moved ${formatPct(change)} over the selected ${activePeriod.replace("h", "")} period in this pool.`;
+  const changeText = change === null ? "Price change is not available for this period." : `Price moved ${formatPct(change)} over the last ${periodLabel()} in this pool.`;
   const participationText = buyers === null || sellers === null
     ? "The provider did not return buyer and seller counts for this period."
     : `The provider reports ${formatCount(buyers)} buyers and ${formatCount(sellers)} sellers for this pool. These are provider counts, not verified people.`;

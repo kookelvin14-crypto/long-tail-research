@@ -551,7 +551,3 @@ html[data-theme="dark"] .skeleton-row td > span { background: linear-gradient(90
 html[data-theme="dark"] .search-button { color: #12200c; }
 html[data-theme="dark"] .positive { color: #83dc9a !important; }
 html[data-theme="dark"] .negative { color: #ff817c !important; }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-}
