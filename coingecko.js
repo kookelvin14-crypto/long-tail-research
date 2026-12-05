@@ -6,6 +6,8 @@
 //   demo -> https://api.coingecko.com/api/v3/onchain  (x-cg-demo-api-key)
 //   pro  -> https://pro-api.coingecko.com/api/v3/onchain (x-cg-pro-api-key)
 
+const { COHORTS, LIQUID_RESERVE_USD, ACTIVE_VOLUME_USD, STUDY_NOTE, FALLBACK_NOTE, summarizePools, ageHours, bucketByAge } = require("./lib/survival");
+
 const NETWORK = "solana";
 const LIST_TTL_MS = 60 * 1000;
 const LIST_STALE_MS = 5 * 60 * 1000;
@@ -39,14 +41,17 @@ class ApiError extends Error {
 function getConfig(env = process.env) {
   const apiKey = typeof env.COINGECKO_API_KEY === "string" ? env.COINGECKO_API_KEY.trim() : "";
   const configured = apiKey.length >= 8 && apiKey.length <= 512;
-  const plan = String(env.COINGECKO_API_PLAN || "demo").trim().toLowerCase() === "pro" ? "pro" : "demo";
+  const requested = String(env.COINGECKO_API_PLAN || "demo").trim().toLowerCase();
+  const proHost = requested === "pro" || requested === "analyst" || requested === "lite";
+  const plan = proHost ? "pro" : "demo";
   return {
     configured,
     plan: configured ? plan : "none",
     apiKey: configured ? apiKey : "",
-    baseUrl: plan === "pro" ? PRO_BASE : DEMO_BASE,
-    headerName: plan === "pro" ? "x-cg-pro-api-key" : "x-cg-demo-api-key",
-    holders: configured ? (plan === "pro" ? "addresses" : "distribution") : "sample"
+    baseUrl: proHost ? PRO_BASE : DEMO_BASE,
+    headerName: proHost ? "x-cg-pro-api-key" : "x-cg-demo-api-key",
+    holders: configured ? (proHost ? "addresses" : "distribution") : "sample",
+    poweredBy: "Powered by CoinGecko"
   };
 }
 
@@ -307,8 +312,20 @@ function normalizeTokenInfo(payload) {
     websites,
     holderCount: numberOrNull(attributes.holders?.count),
     holdersUpdatedAt: typeof attributes.holders?.last_updated === "string" ? attributes.holders.last_updated : null,
-    buckets
+    buckets,
+    gtScore: numberOrNull(attributes.gt_score),
+    mintAuthority: authorityState(attributes.mint_authority),
+    freezeAuthority: authorityState(attributes.freeze_authority),
+    coinId: typeof attributes.coingecko_coin_id === "string" ? attributes.coingecko_coin_id : "",
+    top10Share: numberOrNull(distribution.top_10)
   };
+}
+
+function authorityState(value) {
+  if (value === null || value === undefined || value === "") return "unknown";
+  const text = String(value).trim().toLowerCase();
+  if (text === "no" || text === "none" || text === "null" || text === "disabled" || text === "renounced") return "not set";
+  return "set";
 }
 
 function normalizeAddressHolders(payload) {
@@ -416,7 +433,8 @@ function createApi(options = {}) {
         plan: config.plan,
         network: NETWORK,
         holders: config.holders,
-        attribution: "Live data from CoinGecko"
+        attribution: "Live data from CoinGecko",
+        poweredBy: "Powered by CoinGecko"
       }
     };
   }
@@ -436,7 +454,14 @@ function createApi(options = {}) {
     try {
       const result = await cached(`pools:${kind}`, LIST_TTL_MS, LIST_STALE_MS, () => upstream(config, paths[kind]));
       return {
-        pools: normalizePoolList(result.value, flags[kind]),
+        pools: normalizePoolList(result.value, flags[kind]).map((pool) => ({
+          ...pool,
+          sourceEndpoint: {
+            trending: "GET /onchain/networks/solana/trending_pools",
+            top: "GET /onchain/networks/solana/pools",
+            fresh: "GET /onchain/networks/solana/new_pools"
+          }[kind]
+        })),
         cached: result.cached,
         stale: Boolean(result.stale),
         warning: result.warning || "",
@@ -468,6 +493,7 @@ function createApi(options = {}) {
       status: 200,
       body: {
         source: "coingecko",
+        sample: false,
         plan: config.plan,
         network: NETWORK,
         updatedAt: new Date(clock()).toISOString(),
@@ -497,6 +523,7 @@ function createApi(options = {}) {
       status: 200,
       body: {
         source: "coingecko",
+        sample: false,
         plan: config.plan,
         network: NETWORK,
         query,
@@ -505,7 +532,10 @@ function createApi(options = {}) {
         stale: Boolean(result.stale),
         warning: result.warning || "",
         attribution: "Live data from CoinGecko",
-        pools: normalizePoolList(result.value, {}, query)
+        pools: normalizePoolList(result.value, {}, query).map((pool) => ({
+          ...pool,
+          sourceEndpoint: "GET /onchain/search/pools"
+        }))
       }
     };
   }
@@ -623,11 +653,145 @@ function createApi(options = {}) {
         holderMode: holders.mode,
         holderMessage: holders.message,
         holders: holders.holders,
+        gtScore: info.gtScore,
+        mintAuthority: info.mintAuthority,
+        freezeAuthority: info.freezeAuthority,
+        coinId: info.coinId,
+        top10Share: info.top10Share,
         cached: infoResult.cached,
         stale: Boolean(infoResult.stale || holders.stale),
         attribution: "Live data from CoinGecko"
       }
     };
+  }
+
+  function apiRoot(config) {
+    return config.baseUrl.replace(/\/onchain$/, "");
+  }
+
+  async function tokenMarket(tokenAddress) {
+    const config = getConfig(env);
+    requireConfigured(config);
+    const address = requireSolanaAddress(tokenAddress, "token address");
+    const result = await cached(`token-market:${address}`, TOKEN_TTL_MS, TOKEN_STALE_MS, () => upstream(config, `/networks/${NETWORK}/tokens/${encodeURIComponent(address)}`));
+    const attributes = result.value?.data?.attributes || {};
+    return {
+      symbol: attributes.symbol || "",
+      name: attributes.name || "",
+      price: numberOrNull(attributes.price_usd),
+      imageUrl: safeHttps(attributes.image_url)
+    };
+  }
+
+  async function insights(input) {
+    const config = getConfig(env);
+    requireConfigured(config);
+    const coinId = typeof input.coinId === "string" ? input.coinId.trim() : "";
+    if (!coinId || coinId.length > 80 || !/^[a-z0-9-]+$/.test(coinId)) {
+      throw new ApiError(400, "bad_request", "Enter a CoinGecko coin id.");
+    }
+    const path = withQuery("/insights", { coin_id: coinId, per_page: 3 });
+    try {
+      const result = await cached(`insights:${coinId}`, LIST_TTL_MS, LIST_STALE_MS, () => upstream({ ...config, baseUrl: apiRoot(config) }, path));
+      const list = Array.isArray(result.value) ? result.value : [];
+      const rows = list.slice(0, 3).map((item) => ({
+        title: item.title || "",
+        description: item.description || "",
+        postedAt: item.posted_at || "",
+        coinIds: Array.isArray(item.related_coin_ids) ? item.related_coin_ids : [],
+        label: "CoinGecko AI insight",
+        sample: false
+      })).filter((item) => item.title || item.description);
+      return {
+        status: 200,
+        body: {
+          sample: false,
+          sourceEndpoint: "GET /insights",
+          insightsStatus: rows.length ? "ready" : "empty",
+          insights: rows,
+          attribution: "Live data from CoinGecko"
+        }
+      };
+    } catch (error) {
+      const denied = error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 403 || error.statusCode === 404);
+      if (!denied) throw error;
+      return {
+        status: 200,
+        body: {
+          sample: false,
+          sourceEndpoint: "GET /insights",
+          insightsStatus: "unavailable",
+          insights: [],
+          message: error.message,
+          attribution: "Live data from CoinGecko"
+        }
+      };
+    }
+  }
+
+  function cohortWindow(pool, cohort, now) {
+    const hours = ageHours(pool.createdAt, now);
+    return hours === null || (hours >= cohort.minHour && hours < cohort.maxHour);
+  }
+
+  async function study() {
+    const config = getConfig(env);
+    requireConfigured(config);
+    const now = clock();
+    try {
+      const pages = [];
+      for (const cohort of COHORTS) {
+        const path = withQuery("/pools/megafilter", {
+          networks: NETWORK,
+          include: "base_token,quote_token,dex",
+          page: 1,
+          sort: "pool_created_at_desc",
+          pool_created_hour_min: cohort.minHour || undefined,
+          pool_created_hour_max: cohort.maxHour
+        });
+        const result = await cached(`study:${cohort.id}`, LIST_TTL_MS, LIST_STALE_MS, () => upstream(config, path));
+        const matched = normalizePoolList(result.value, {}, "").filter((pool) => cohortWindow(pool, cohort, now));
+        pages.push(...matched.map((pool) => ({ ...pool, cohortId: cohort.id, sourceEndpoint: "GET /onchain/pools/megafilter" })));
+      }
+      return {
+        status: 200,
+        body: {
+          sample: false,
+          source: "megafilter",
+          sourceEndpoint: "GET /onchain/pools/megafilter",
+          thresholds: { liquidReserveUsd: LIQUID_RESERVE_USD, activeVolumeUsd: ACTIVE_VOLUME_USD },
+          note: STUDY_NOTE,
+          cohorts: COHORTS.map((cohort) => ({
+            ...cohort,
+            ...summarizePools(pages.filter((pool) => pool.cohortId === cohort.id))
+          })),
+          fetchedAt: new Date(now).toISOString(),
+          attribution: "Live data from CoinGecko"
+        }
+      };
+    } catch (error) {
+      const denied = error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 403 || error.statusCode === 404);
+      if (!denied) throw error;
+      const fresh = await cached("study:new-pools", LIST_TTL_MS, LIST_STALE_MS, () => upstream(config, withQuery(`/networks/${NETWORK}/new_pools`, { include: "base_token,quote_token,dex", page: 1 })));
+      const pools = normalizePoolList(fresh.value, { listedAsNew: true }, "").map((pool) => ({
+        ...pool,
+        sourceEndpoint: "GET /onchain/networks/solana/new_pools"
+      }));
+      return {
+        status: 200,
+        body: {
+          sample: false,
+          source: "new_pools",
+          sourceEndpoint: "GET /onchain/networks/solana/new_pools",
+          limited: true,
+          thresholds: { liquidReserveUsd: LIQUID_RESERVE_USD, activeVolumeUsd: ACTIVE_VOLUME_USD },
+          note: `${FALLBACK_NOTE} ${error.message || ""}`.trim(),
+          cohorts: bucketByAge(pools, now),
+          fetchedAt: new Date(now).toISOString(),
+          attribution: "Live data from CoinGecko"
+        }
+      };
+    }
   }
 
   async function handle(method, pathname, query = {}, body = {}) {
@@ -637,8 +801,15 @@ function createApi(options = {}) {
       if (pathname === "/api/markets" && (method === "GET" || method === "POST")) return await markets();
       if (pathname === "/api/search" && (method === "GET" || method === "POST")) return await search(input);
       if (pathname === "/api/ohlcv" && (method === "GET" || method === "POST")) return await ohlcv(input);
-      if ((pathname === "/api/token" || pathname === "/api/holders" || pathname === "/api/token-logo") && (method === "GET" || method === "POST")) {
+      if ((pathname === "/api/token" || pathname === "/api/holders" || pathname === "/api/token-logo" || pathname === "/api/token-info") && (method === "GET" || method === "POST")) {
         return await token(input);
+      }
+      if (pathname === "/api/insights" && (method === "GET" || method === "POST")) return await insights(input);
+      if (pathname === "/api/study" && (method === "GET" || method === "POST")) {
+        if (!getConfig(env).configured) {
+          return { status: 200, body: require("./lib/sample").sampleStudy(clock()) };
+        }
+        return await study();
       }
       if (pathname.startsWith("/api/")) throw new ApiError(404, "not_found", "API route not found.");
       throw new ApiError(404, "not_found", "Not found.");
@@ -652,6 +823,7 @@ function createApi(options = {}) {
 
   return {
     handle,
+    tokenMarket,
     clearCache() {
       cache.clear();
       inflight.clear();

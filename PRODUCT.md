@@ -37,7 +37,7 @@ The prototype is a web app. Users search by token name, symbol, or mint address 
 
 ## Evidence on Hand
 
-Public research, forum discussions, and CoinGecko endpoint documentation informed the initial problem hypothesis. These do not replace interviews with target users. Live CoinGecko access has not been configured on the server yet.
+Public research and CoinGecko endpoint documentation informed the problem hypothesis. Live CoinGecko access is configured in the server environment when a key is present. Without a key, the desk shows a labeled illustrative sample and does not mix those figures with live ones.
 
 ## Product Principles
 

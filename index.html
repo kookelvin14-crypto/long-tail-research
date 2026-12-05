@@ -4,202 +4,287 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#ffffff">
-    <meta name="description" content="Research Solana tokens with clear DEX pool data, price history, liquidity, trading flow and holder context.">
-    <title>Long Tail · Solana Token Research</title>
+    <meta name="description" content="Long Tail is a Solana research desk. It turns CoinGecko pool data into a cited finding you can read, export, and share.">
+    <title>Long Tail · Solana research desk</title>
+    <link rel="icon" href="/brand/mark.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=4">
-    <script src="./app.js?v=5" defer></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css?v=6">
   </head>
   <body>
-    <div class="market-strip">
-      <div class="page-container market-strip-inner">
-        <div class="market-network"><span class="solana-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Solana markets</strong></div>
-        <div class="market-stat"><span>Pools in view</span><strong id="market-pools">—</strong></div>
-        <div class="market-stat"><span title="Sum of reported 24h volume for the pools in this view">24h DEX volume</span><strong id="market-volume">—</strong></div>
-        <div class="market-stat market-updated"><span>Updated</span><strong id="market-updated">Loading</strong></div>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch theme">
-          <svg class="theme-icon-moon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.3 12.5A6.8 6.8 0 0 1 7.5 3.7a6.8 6.8 0 1 0 8.8 8.8Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <svg class="theme-icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.5"/><path d="M10 2v1.7m0 12.6V18m8-8h-1.7M3.7 10H2m13.7-5.7-1.2 1.2M5.5 14.5l-1.2 1.2m11.4 0-1.2-1.2M5.5 5.5 4.3 4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          <span>Theme</span>
-        </button>
-      </div>
-    </div>
-
+    <a class="skip-link" href="#finding">Skip to the finding</a>
     <header class="site-header">
-      <div class="page-container header-inner">
-        <a class="brand" href="#top" aria-label="Long Tail home">
+      <div class="page">
+        <a class="brand" href="#top">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 36 36" fill="none"><path d="M7 25.4c3.5-7 9.2-11.2 18-14.6M9.5 29c4.7-4.9 10-7.6 19-9M15 31.2c4-2.5 8-3.5 13.7-3.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="26.8" cy="9.2" r="2.8" fill="currentColor"/></svg>
+            <svg viewBox="0 0 36 36" fill="none"><path d="M6.5 26c4-8 10-12.5 20-16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M8 30.5c5.2-5.2 11-8 20.5-9.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="27.5" cy="8.5" r="3" fill="currentColor"/></svg>
           </span>
-          <span class="brand-copy"><strong>Long Tail</strong><span>Research</span></span>
+          <span class="brand-copy"><strong>Long Tail</strong><span>Research desk</span></span>
         </a>
-        <nav class="main-nav" aria-label="Main navigation">
-          <a class="nav-link active" href="#markets" data-pool-filter="all">Tokens</a>
-          <a class="nav-link" href="#markets" data-pool-filter="all">DEX pools</a>
-          <a class="nav-link" href="#markets" data-pool-filter="gainers">Trending</a>
-          <a class="nav-link" href="#markets" data-pool-filter="new">New pools</a>
-          <a class="nav-link" href="#method-notes">Learn</a>
+        <nav class="main-nav" aria-label="Sections">
+          <a href="#finding">Finding</a>
+          <a href="#study">Study</a>
+          <a href="#markets">Pools</a>
+          <a href="#wallet">Wallet</a>
+          <a href="#method">Method</a>
         </nav>
         <div class="header-tools">
-          <a class="watchlist-link" href="#markets" data-pool-filter="watchlist" aria-label="Show watchlist">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m10 2.8 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7L10 2.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-            <span>Watchlist</span><span class="watchlist-count" id="watchlist-count">0</span>
-          </a>
-          <button class="mobile-menu-button" id="mobile-menu-button" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <button class="text-button" id="wallet-jump" type="button">Research a wallet</button>
+          <button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode">
+            <svg class="icon-moon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.2 12.4A6.6 6.6 0 0 1 7.6 3.8a6.6 6.6 0 1 0 8.6 8.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <svg class="icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v1.8M10 15.7V17.5M17.5 10h-1.8M4.3 10H2.5M15.3 4.7l-1.2 1.2M5.9 14.1l-1.2 1.2M15.3 15.3l-1.2-1.2M5.9 5.9 4.7 4.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+          <button class="icon-button" id="menu-button" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           </button>
         </div>
       </div>
-      <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
-        <a href="#markets" data-pool-filter="all">Tokens</a><a href="#markets" data-pool-filter="all">DEX pools</a><a href="#markets" data-pool-filter="gainers">Trending</a><a href="#markets" data-pool-filter="new">New pools</a><a href="#method-notes">Learn</a><a href="#markets" data-pool-filter="watchlist">Watchlist</a>
+      <nav class="mobile-nav" id="mobile-nav" hidden>
+        <a href="#finding">Finding</a>
+        <a href="#study">Study</a>
+        <a href="#markets">Pools</a>
+        <a href="#wallet">Wallet</a>
+        <a href="#method">Method</a>
       </nav>
     </header>
 
-    <main class="page-container" id="top">
-      <section class="intro-section" id="research">
-        <div class="intro-copy">
-          <h1>Solana long-tail token research</h1>
-          <p>Compare DEX pools, price movement, liquidity and holder context before you share a finding.</p>
+    <main id="top">
+      <section class="hero page">
+        <div class="hero-copy">
+          <p class="eyebrow">Solana long-tail token research</p>
+          <h1>Read the pool before you repeat the number.</h1>
+          <p class="lede">Long Tail writes a short, cited brief for a Solana pool: what stands out, which CoinGecko field it came from, and what the figure cannot prove. Liquidity is not an exit price.</p>
         </div>
-        <div id="data-state" class="data-state loading-state"><span class="state-mark" aria-hidden="true"></span><span>Loading market data</span></div>
-      </section>
-
-      <form class="search-row" id="search-form">
-        <label class="search-field">
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.9" cy="8.8" r="5.4" stroke="currentColor" stroke-width="1.5"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          <span class="sr-only">Search by token name, ticker, or mint address</span>
-          <input id="token-query" type="search" placeholder="Search by name, ticker, or mint address" autocomplete="off" aria-keyshortcuts="/">
-          <kbd class="search-shortcut">/</kbd>
-        </label>
-        <button class="search-button" id="search-button" type="submit"><span>Search</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button class="sample-button" id="sample-button" type="button">Load example</button>
-      </form>
-
-      <div class="demo-banner" id="demo-banner" role="note" hidden><span class="demo-tag">Sample</span><span>Token names and logos are real; market figures are illustrative. Live CoinGecko data appears when the server has an API key.</span></div>
-      <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
-
-      <section class="highlights-section" id="trending" aria-labelledby="highlights-title">
-        <div class="section-heading compact-heading"><div><h2 id="highlights-title">Market highlights</h2><p id="highlights-caption">Quick comparisons within the current results</p></div><span class="section-context" id="highlight-context">Sample results</span></div>
-        <div class="highlight-grid">
-          <article class="highlight-panel"><div class="highlight-heading"><h3>Trending</h3><span class="highlight-icon trending-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M3 14.5 7.1 10l3.1 2.1L17 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.7 5H17v4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="highlight-list" data-highlight-list="trending"></div></article>
-          <article class="highlight-panel"><div class="highlight-heading"><h3>Top gainers</h3><span class="highlight-icon gainers-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="m4 13 5-5 3 3 4-6M11.8 5H16v4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="highlight-list" data-highlight-list="gainers"></div></article>
-          <article class="highlight-panel"><div class="highlight-heading"><h3>Largest volume</h3><span class="highlight-icon volume-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M4 16V9m4 7V4m4 12v-5m4 5V6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></div><div class="highlight-list" data-highlight-list="volume"></div></article>
-          <article class="highlight-panel"><div class="highlight-heading"><h3>New pools</h3><span class="highlight-icon new-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.4"/><path d="M10 6.3v4l2.7 1.7M15.4 4.6l1.2-1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></div><div class="highlight-list" data-highlight-list="new"></div></article>
+        <div class="hero-status">
+          <p id="data-state" class="state-pill sample">Illustrative sample</p>
+          <p id="status-detail">Checking whether live CoinGecko data is configured.</p>
         </div>
       </section>
 
-      <section class="recent-section" id="recent-section" aria-labelledby="recent-title" hidden>
-        <div class="recent-heading"><h2 id="recent-title">Recently viewed</h2><span>Saved on this device</span></div>
-        <div class="recent-tokens" id="recent-tokens"></div>
+      <section class="page search-section">
+        <form id="search-form" class="search-form" role="search">
+          <label class="search-field">
+            <span class="sr-only">Search by token name, symbol, or mint address</span>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5" stroke="currentColor" stroke-width="1.6"/><path d="M12.5 12.5 16.5 16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <input id="token-query" type="search" placeholder="Search a name, symbol, or mint" autocomplete="off" enterkeyhint="search">
+          </label>
+          <button class="primary-button" id="search-button" type="submit">Search</button>
+          <button class="secondary-button" id="sample-button" type="button">Show the example</button>
+        </form>
+        <p id="form-message" class="form-message" role="status"></p>
+        <div class="feed-row" role="group" aria-label="Pool feeds">
+          <button type="button" data-feed="trending">Trending</button>
+          <button type="button" data-feed="new">New pools</button>
+          <button type="button" data-feed="top">Top pools</button>
+          <span id="feed-caption">Example desk</span>
+        </div>
       </section>
 
-      <section class="markets-section" id="markets" aria-labelledby="markets-title">
-        <div class="section-heading markets-heading">
-          <div><h2 id="markets-title">Solana DEX pools</h2><p id="results-caption">Loading Solana DEX pools</p></div>
-          <div class="period-switch" role="group" aria-label="Pool activity period">
-            <button type="button" data-period="h1" aria-pressed="false">1h</button><button type="button" data-period="h6" aria-pressed="false">6h</button><button type="button" data-period="h24" aria-pressed="true">24h</button>
+      <section class="page" id="finding" aria-labelledby="finding-title">
+        <div class="section-heading finding-heading">
+          <p class="eyebrow">Finding</p>
+          <div class="action-row" id="finding-actions"></div>
+        </div>
+        <h2 id="finding-title">Opening the example brief</h2>
+        <p id="sample-banner" class="sample-banner"><strong>Illustrative sample.</strong> Token names are real. The prices, reserves, holder shares, and pool-age counts in this example are made up, so the desk can be read with no API key. Live figures replace the example only after CoinGecko answers, and the two are never mixed.</p>
+        <article id="finding-card" class="finding-card" aria-live="polite">
+          <p class="muted">The example brief appears as soon as the page script runs.</p>
+        </article>
+      </section>
+
+      <section class="page brief-layout" id="brief" aria-labelledby="stands-out-title">
+        <div class="brief-main">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Evidence</p>
+              <h2 id="stands-out-title">What stands out</h2>
+            </div>
+          </div>
+          <div id="observations" class="observations"></div>
+          <div class="chart-panel">
+            <div class="chart-heading">
+              <div>
+                <h3 id="chart-title">Price and volume</h3>
+                <p id="chart-caption" class="muted">Daily candles from the pool OHLCV endpoint</p>
+              </div>
+              <div class="segmented" id="chart-controls" role="group" aria-label="Chart range">
+                <button type="button" data-chart-range="7">7 days</button>
+                <button type="button" data-chart-range="30" aria-pressed="true">30 days</button>
+              </div>
+            </div>
+            <div class="segmented view-switch" role="group" aria-label="Chart view">
+              <button type="button" data-chart-view="price" aria-pressed="true">Price</button>
+              <button type="button" data-chart-view="flow">Flow</button>
+              <button type="button" data-chart-view="liquidity">Liquidity</button>
+              <button type="button" data-chart-view="holders">Holders</button>
+            </div>
+            <div id="chart-frame" class="chart-frame"></div>
+            <p id="chart-footnote" class="footnote"></p>
           </div>
         </div>
-        <div class="market-toolbar">
-          <div class="filter-tabs" role="group" aria-label="Filter pools">
-            <button type="button" class="filter-tab active" data-pool-filter="all" aria-pressed="true">All pools</button>
-            <button type="button" class="filter-tab" data-pool-filter="gainers" aria-pressed="false">Gainers</button>
-            <button type="button" class="filter-tab" data-pool-filter="losers" aria-pressed="false">Losers</button>
-            <button type="button" class="filter-tab" data-pool-filter="new" aria-pressed="false">New</button>
-            <button type="button" class="filter-tab" data-pool-filter="watchlist" aria-pressed="false">Watchlist</button>
+        <aside class="context-column" aria-labelledby="context-title">
+          <h2 id="context-title">Context, not a rating</h2>
+          <div id="context-panel"></div>
+          <div id="insights-panel"></div>
+          <div id="holders-panel"></div>
+        </aside>
+      </section>
+
+      <section class="page" id="study" aria-labelledby="study-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Original study</p>
+            <h2 id="study-title">How many listed Solana pools still have liquidity?</h2>
           </div>
-          <label class="dex-filter-label">DEX<select id="dex-filter" aria-label="Filter by DEX"><option value="all">All DEXs</option><option value="raydium">Raydium</option><option value="orca">Orca</option><option value="meteora">Meteora</option><option value="pumpswap">PumpSwap</option></select></label>
         </div>
-        <div class="table-scroll desktop-market-table">
+        <div id="study-body"></div>
+      </section>
+
+      <section class="page" id="markets" aria-labelledby="markets-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Evidence table</p>
+            <h2 id="markets-title">Solana pools behind the brief</h2>
+            <p id="results-caption" class="muted"></p>
+          </div>
+          <div class="table-tools">
+            <div class="segmented" role="group" aria-label="Filter pools">
+              <button type="button" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" data-filter="gainers">Gainers</button>
+              <button type="button" data-filter="losers">Losers</button>
+              <button type="button" data-filter="new">New</button>
+              <button type="button" data-filter="watchlist">Watchlist <span id="watchlist-count">0</span></button>
+            </div>
+            <label class="dex-label">Venue
+              <select id="dex-filter" aria-label="Filter by venue"><option value="all">All venues</option></select>
+            </label>
+          </div>
+        </div>
+        <div id="recent-row" class="recent-row" hidden></div>
+        <div class="table-scroll desktop-only">
           <table class="market-table">
-            <thead><tr>
-              <th class="star-column" scope="col"><span class="sr-only">Watchlist</span></th>
-              <th scope="col"><button class="sort-button" type="button" data-sort-key="rank">#</button></th>
-              <th scope="col"><button class="sort-button token-sort" type="button" data-sort-key="name">Token</button></th>
-              <th scope="col"><button class="sort-button" type="button" data-sort-key="price">Price</button></th>
-              <th scope="col"><button class="sort-button" type="button" data-sort-key="h1">1h</button></th>
-              <th scope="col"><button class="sort-button" type="button" data-sort-key="h24">24h</button></th>
-              <th scope="col"><button class="sort-button" type="button" data-sort-key="d7">7d</button></th>
-              <th scope="col"><button class="sort-button" type="button" data-sort-key="volume">24h volume</button></th>
-              <th scope="col"><button class="sort-button" type="button" data-sort-key="reserve">Liquidity</button></th>
-              <th scope="col">Buyers / sellers</th>
-              <th scope="col">7d trend</th>
-            </tr></thead>
+            <caption class="sr-only">Solana pools in the current view</caption>
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr-only">Watchlist</span></th>
+                <th scope="col"><button type="button" data-sort="name">Token</button></th>
+                <th scope="col"><button type="button" data-sort="price">Price</button></th>
+                <th scope="col"><button type="button" data-sort="h1">1h</button></th>
+                <th scope="col"><button type="button" data-sort="h24">24h</button></th>
+                <th scope="col"><button type="button" data-sort="d7">7d</button></th>
+                <th scope="col"><button type="button" data-sort="volume">24h volume</button></th>
+                <th scope="col"><button type="button" data-sort="reserve">Liquidity</button></th>
+                <th scope="col">Buyers / sellers</th>
+                <th scope="col">7d trend</th>
+              </tr>
+            </thead>
             <tbody id="results-body"></tbody>
           </table>
         </div>
-        <div class="table-scroll mobile-market-table">
-          <table class="market-table mobile-table">
-            <thead><tr><th scope="col">Token</th><th scope="col">Price</th><th scope="col">24h</th><th scope="col">7d trend</th></tr></thead>
-            <tbody id="mobile-results-body"></tbody>
+        <div class="table-scroll mobile-only">
+          <table class="market-table">
+            <caption class="sr-only">Solana pools, compact view</caption>
+            <thead><tr><th scope="col">Token</th><th scope="col">Price</th><th scope="col">24h</th></tr></thead>
+            <tbody id="mobile-results"></tbody>
           </table>
         </div>
         <div class="table-footer">
-          <span id="pool-pagination-caption">Loading pools</span>
-          <div class="pagination-controls"><label>Rows<select id="page-size" aria-label="Rows per page"><option value="10">10</option><option value="20">20</option></select></label><button type="button" id="page-prev" aria-label="Previous page" disabled>‹</button><span id="page-number">1 / 1</span><button type="button" id="page-next" aria-label="Next page" disabled>›</button></div>
-        </div>
-        <div class="data-attribution"><span>On-chain data provided by</span><a href="https://www.coingecko.com/en/api?utm_source=longtailresearch&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">CoinGecko API</a></div>
-      </section>
-
-      <section class="detail-section" id="token-detail" aria-labelledby="brief-title">
-        <div class="section-heading detail-section-heading"><div><h2 id="brief-title">Token overview</h2><p id="brief-subtitle">Select a pool to inspect its current data.</p></div><div class="brief-actions">
-          <button class="text-action" id="copy-link" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="1.6" stroke="currentColor" stroke-width="1.4"/><path d="M13 6V4.8c0-.9-.7-1.6-1.6-1.6H5.5c-.9 0-1.6.7-1.6 1.6v8.4c0 .9.7 1.6 1.6 1.6H7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Share</span></button>
-          <button class="text-action" id="download-csv" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.5v8.1m0 0 3.1-3.1M10 11.6 6.9 8.5M4.2 13.5v2.2c0 .7.5 1.2 1.2 1.2h9.2c.7 0 1.2-.5 1.2-1.2v-2.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Download CSV</span></button>
-        </div></div>
-        <div class="token-heading-row" id="token-heading-row"></div>
-        <nav class="detail-tabs" aria-label="Token sections">
-          <a href="#overview" data-detail-tab="overview" class="active" aria-current="page">Overview</a><a href="#markets" data-detail-tab="pools">Markets / pools</a><a href="#holders-panel" data-detail-tab="holders">Holders</a><a href="#insight-panel" data-detail-tab="analysis">Analysis</a>
-        </nav>
-        <div class="measure-strip" id="measure-strip"></div>
-        <div class="detail-grid" id="overview">
-          <section class="chart-panel" id="price-chart" aria-labelledby="chart-title">
-            <div class="chart-heading"><div><h3 id="chart-title">Price and volume</h3><p id="chart-caption">Daily OHLC candles and reported DEX volume</p></div><div class="chart-controls" id="chart-controls" role="group" aria-label="Price chart time range"><button type="button" data-chart-range="7" aria-pressed="false">7 days</button><button type="button" data-chart-range="30" aria-pressed="true">30 days</button></div></div>
-            <div class="analytics-views" role="group" aria-label="Choose an analytics view">
-              <button class="analytics-view" type="button" data-analytics-view="price" aria-label="Price history" aria-pressed="true"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.3 15.8V4.2M3.3 15.8h13.4M5.4 12.8l3.1-3.4 2.7 1.9 4.1-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 6.3h2.5v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Price</span></button>
-              <button class="analytics-view" type="button" data-analytics-view="flow" aria-label="DEX trading flow" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 6h10.2l-2.6-2.6M13.7 6l-2.6 2.6M16.5 14H6.3l2.6-2.6M6.3 14l2.6 2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DEX flow</span></button>
-              <button class="analytics-view" type="button" data-analytics-view="liquidity" aria-label="Pool liquidity and depth" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.8c-2.4 3.1-4.5 5.6-4.5 8.2a4.5 4.5 0 0 0 9 0c0-2.6-2.1-5.1-4.5-8.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.7 12.2c.2 1.2 1 2 2.2 2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Pool depth</span></button>
-              <button class="analytics-view" type="button" data-analytics-view="holders" aria-label="Holder concentration" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="7.1" cy="7" r="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.8 16c.3-2.6 1.9-4 4.3-4s4 1.4 4.3 4M13 5.2a2.2 2.2 0 0 1 0 4.2m1.5 2.7c1.6.6 2.5 1.8 2.7 3.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Holders</span></button>
-            </div>
-            <div class="chart-legend" id="chart-legend" aria-live="polite"><span><i class="legend-line"></i>Price in USD</span><span><i class="legend-bar"></i>Pool volume</span></div>
-            <div class="chart-frame" id="chart-frame" aria-live="polite"></div>
-            <div class="chart-footnote" id="chart-footnote">Loading price history.</div>
-          </section>
-          <div class="detail-side">
-            <section class="observation-panel" id="insight-panel">
-              <div class="panel-heading"><div><h2>What stands out</h2><p>Observations from the selected pool</p></div><span class="panel-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M3 14.5 7.3 10l3 2.1L17 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 5H17v4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-              <div id="observations" class="observations"></div><div class="ratio-note" id="ratio-note"></div>
-            </section>
-            <section class="holders-panel" id="holders-panel">
-              <div class="panel-heading holders-heading"><div><h2>Holder concentration</h2><p id="holders-subtitle">Share of supply in the provider snapshot</p></div><span class="beta-label">Beta</span></div>
-              <div id="holders-content" class="holders-content"></div>
-              <p class="holder-caveat" id="holder-caveat">Addresses are not the same as people. Pool and program accounts can affect concentration readings.</p>
-            </section>
+          <p id="page-caption"></p>
+          <div class="pager">
+            <button type="button" id="page-prev" aria-label="Previous page">Previous</button>
+            <span id="page-label"></span>
+            <button type="button" id="page-next" aria-label="Next page">Next</button>
           </div>
         </div>
+        <div id="table-attribution"></div>
       </section>
 
-      <section class="method-section" id="method-notes" aria-labelledby="method-title">
-        <div class="section-heading"><div><h2 id="method-title">How to read this</h2><p>Definitions and limits behind each market measure</p></div></div>
-        <div class="method-list">
-          <details><summary>Volume</summary><p>Reported USD trade volume during the selected period. It does not prove unique human demand.</p></details>
-          <details><summary>Price history</summary><p>Open, high, low, close, and volume observations. The chart plots daily candles alongside reported pool volume.</p></details>
-          <details><summary>Liquidity</summary><p>Current USD value reported for this pool. It is not a guaranteed exit price.</p></details>
-          <details><summary>Buyers and sellers</summary><p>Provider counts for this pool and period. They are address-level measures, not confirmed people.</p></details>
+      <section class="page" id="wallet" aria-labelledby="wallet-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Solana, read only</p>
+            <h2 id="wallet-title">Research the tokens a wallet holds</h2>
+            <p class="muted">Connect Phantom or another Wallet Standard wallet, or paste a public address. Long Tail reads balances. It never asks for a signature that moves funds.</p>
+          </div>
         </div>
-        <div class="source-line"><span class="source-dot" aria-hidden="true"></span>On-chain data provided by <a href="https://www.coingecko.com/en/api?utm_source=longtailresearch&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">CoinGecko API</a></div>
+        <form id="wallet-form" class="wallet-form">
+          <button class="primary-button" id="connect-wallet" type="button">Connect wallet</button>
+          <label class="search-field">
+            <span class="sr-only">Solana address</span>
+            <input id="wallet-address" type="text" placeholder="Or paste a public Solana address" autocomplete="off" spellcheck="false">
+          </label>
+          <button class="secondary-button" type="submit">Read holdings</button>
+        </form>
+        <p id="wallet-message" class="form-message" role="status"></p>
+        <div id="wallet-results"></div>
+      </section>
+
+      <section class="page method" id="method" aria-labelledby="method-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">How to read this</p>
+            <h2 id="method-title">Definitions that stay next to the finding</h2>
+          </div>
+        </div>
+        <div class="method-grid">
+          <article>
+            <h3>Liquidity</h3>
+            <p>Reserve is the pool’s current USD value, field <code>reserve_in_usd</code>. It is not a guaranteed exit price. A quoted price can sit far above what the pool can actually fill.</p>
+          </article>
+          <article>
+            <h3>Volume</h3>
+            <p>24-hour volume, field <code>volume_usd.h24</code>, is a flow. Dividing it by reserve compares a day of trading with a snapshot. The ratio is context, not proof of demand.</p>
+          </article>
+          <article>
+            <h3>Buyers and sellers</h3>
+            <p>Fields <code>transactions.h24.buyers</code> and <code>sellers</code> are address counts from the provider. Addresses are not people.</p>
+          </article>
+          <article>
+            <h3>Holders</h3>
+            <p>Top addresses come from <code>top_holders</code>. The top-10 share on token info is a beta distribution. Program and pool accounts can look like whales.</p>
+          </article>
+          <article>
+            <h3>GT score, mint, and freeze</h3>
+            <p>These are GeckoTerminal fields on token info. They are context. Long Tail does not fold them into a buy, watch, or avoid score.</p>
+          </article>
+          <article>
+            <h3>Coin Insights and the age study</h3>
+            <p>Coin Insights are CoinGecko’s AI notes, labeled as such. The age study counts pools CoinGecko still lists. It is not a death rate for every pool ever created.</p>
+          </article>
+        </div>
       </section>
     </main>
 
-    <footer class="site-footer"><div class="page-container footer-inner">
-      <div class="footer-brand"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M7 25.4c3.5-7 9.2-11.2 18-14.6M9.5 29c4.7-4.9 10-7.6 19-9M15 31.2c4-2.5 8-3.5 13.7-3.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="26.8" cy="9.2" r="2.8" fill="currentColor"/></svg></span><span class="brand-copy"><strong>Long Tail</strong><span>Research</span></span></a><p>Solana token evidence, with context.</p></div>
-      <div class="footer-column"><strong>Research</strong><a href="#markets">DEX pools</a><a href="#token-detail">Token overview</a><a href="#method-notes">Method notes</a></div>
-      <div class="footer-column"><strong>Data</strong><a href="https://www.coingecko.com/en/api?utm_source=longtailresearch&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">CoinGecko API</a><span id="updated-at">Loading data source</span></div>
-      <p class="footer-disclaimer">Market data can be delayed or incomplete. Pool liquidity is not a guaranteed exit price. Holder addresses do not necessarily represent individual people.</p>
-      <span class="footer-copyright">© <span id="footer-year">2026</span> Long Tail Research</span>
-    </div></footer>
-
-    <nav class="mobile-bottom-nav" aria-label="Quick navigation"><a href="#markets"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.4 16V4h13.2v12H3.4ZM6.3 8h7.4M6.3 11h7.4M6.3 14h4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Markets</span></a><a href="#token-detail"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 15.7V4.3M3 15.7h14M5.4 12.6 8.2 9l2.7 2.1 4.5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Overview</span></a><a href="#holders-panel"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.8 16c.3-2.6 1.9-4 4.2-4s3.9 1.4 4.2 4m1.7-10.7a2.2 2.2 0 0 1 0 4.2m1.3 2.7c1.5.5 2.4 1.8 2.6 3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Holders</span></a><a href="#method-notes"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 3.5h6.3l3.7 3.7v9.3H5V3.5ZM11.2 3.8v3.7h3.5M7.3 11h5.3M7.3 13.8h5.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Learn</span></a></nav>
+    <footer class="site-footer">
+      <div class="page footer-grid">
+        <div>
+          <strong>Long Tail</strong>
+          <p>A research desk for Solana’s long tail. It explains a pool. It does not recommend a trade.</p>
+        </div>
+        <div class="attribution" id="footer-attribution">
+          <p class="powered-by">Powered by CoinGecko</p>
+          <a class="lockup" href="https://www.coingecko.com/en/api?utm_source=longtailresearch&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">
+            <img class="lockup-light" src="/brand/coingecko-lockup-light.svg" alt="CoinGecko" height="32">
+            <img class="lockup-dark" src="/brand/coingecko-lockup-dark.svg" alt="" height="32">
+          </a>
+          <p class="onchain-credit">On-chain data provided by GeckoTerminal</p>
+          <a class="lockup" href="https://www.geckoterminal.com/?utm_source=longtailresearch&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">
+            <img class="lockup-light" src="/brand/geckoterminal-lockup-light.svg" alt="GeckoTerminal" height="28">
+            <img class="lockup-dark" src="/brand/geckoterminal-lockup-dark.svg" alt="" height="28">
+          </a>
+        </div>
+      </div>
+      <p class="page footer-note">Market data can be delayed or incomplete. A Solana Action on <code>/brief/&lt;mint&gt;</code> returns this same brief and does not create a transaction.</p>
+    </footer>
+    <noscript><p class="page sample-banner">Long Tail needs JavaScript to draw the brief. The illustrative sample and live CoinGecko calls both run in the browser after the script loads. No API key is embedded in the page.</p></noscript>
+    <script src="/lib/format.js?v=6"></script>
+    <script src="/lib/pools.js?v=6"></script>
+    <script src="/lib/survival.js?v=6"></script>
+    <script src="/lib/brief.js?v=6"></script>
+    <script src="/lib/sample.js?v=6"></script>
+    <script src="/lib/solana.js?v=6"></script>
+    <script src="/lib/actions.js?v=6"></script>
+    <script src="/app.js?v=6"></script>
   </body>
 </html>
