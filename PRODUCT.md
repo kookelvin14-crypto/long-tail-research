@@ -8,40 +8,40 @@ web
 
 ## Stack
 
-Inferred for the first prototype: plain HTML, CSS, and JavaScript with a small Node.js server using built-in modules. The workspace was empty and no stack was selected.
+Plain HTML, CSS, and JavaScript. A small Node server with the built-in modules. I didn't want a build step for this.
 
 ## Users
 
-The user asked for the product to serve all audiences discussed: independent crypto analysts and writers, Solana builders and data teams, and curious crypto users. The first workflow is to look up a Solana token and understand the evidence around its activity. Which audience to prioritize first remains open.
+I made it for people who read Solana pool numbers and then repeat them: writers, builders, and anyone curious enough to check a mint. The job is the same. Look up a token and see what the data actually shows.
 
 ## Product Purpose
 
-Long Tail Research helps people inspect Solana token activity, pool liquidity, and historical context, then share a brief that explains what the data shows and what it cannot prove.
+Long Tail lets me inspect Solana pool activity and then share a brief that says what the data shows and what it cannot prove.
 
 ## Positioning
 
-An evidence brief with visible metric definitions and caveats, rather than a movers list or a black-box token score.
+An evidence brief with the definitions sitting next to the numbers. Not a movers list. Not a score that hides the inputs.
 
 ## Operating Context
 
-The prototype is a web app. Users search by token name, symbol, or mint address and inspect pool evidence. The site operator configures `COINGECKO_API_KEY` in the server environment. The browser does not collect, store, or receive this credential.
+Web app. Search by name, symbol, or mint, then read the pool. I put `COINGECKO_API_KEY` in the server environment. The browser never gets that key.
 
 ## Capabilities and Constraints
 
-- Solana is the first network.
-- CoinGecko API data is core to the product. The initial data flow uses on-chain token and pool search and can show available volume, transaction, liquidity, and OHLCV data.
-- Keep the API key in the deployment environment. Never hard-code, send it to the browser, or commit it.
-- Demo figures must be clearly labeled as illustrative and must not look like live market data.
-- The product explains observed data; it does not recommend trades or label tokens as safe or fraudulent.
-- Historical holder data can be added when the API response and available key support it.
+- Solana first.
+- CoinGecko is the data. Pools, volume, transactions, liquidity, OHLCV, token info, and the age study.
+- Key stays in the deployment environment. Don't hard-code it, don't send it to the browser, don't commit it.
+- Sample figures are labeled. They should not look like a live print.
+- I explain what was returned. I don't recommend a trade, and I don't call a token safe or a scam.
+- Holder history only shows up when the API and the plan actually return it.
 
 ## Evidence on Hand
 
-Public research and CoinGecko endpoint documentation informed the problem hypothesis. Live CoinGecko access is configured in the server environment when a key is present. Without a key, the desk shows a labeled illustrative sample and does not mix those figures with live ones.
+I started from public CoinGecko docs and from getting burned by thin pools. If a key is set, the desk uses live CoinGecko. If it isn't, you get a labeled sample. Those two don't get mixed.
 
 ## Product Principles
 
-- Show source, time range, and metric definitions beside findings.
-- Prefer comparisons and evidence over unexplained scores.
-- Make the first read clear to newcomers while keeping details available for analysts.
-- Mark missing or limited data instead of filling gaps with invented values.
+- Put the source and the definition next to the finding.
+- Show a comparison. Don't hide it inside a score.
+- A new reader should get the point. The field names are still there for me.
+- If a field is missing, leave it missing.

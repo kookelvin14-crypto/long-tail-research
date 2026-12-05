@@ -166,7 +166,7 @@ function renderStatus() {
   els.dataState.className = `state-pill ${state.sample ? "sample" : "live"}`;
   els.dataState.textContent = state.sample ? "Illustrative sample" : `Live CoinGecko · ${state.plan}`;
   els.statusDetail.textContent = state.sample
-    ? "No key is required to read the example. Add COINGECKO_API_KEY on the server for live pools."
+    ? "No key on the server, so this is the example. Set COINGECKO_API_KEY when you want live pools."
     : `Solana on-chain data · updated ${state.updatedAt}`;
   els.sampleBanner.hidden = !state.sample;
   const labels = { sample: "Example desk", search: "Search results, not the whole market", trending: "Trending Solana pools", new: "Newest Solana pools", top: "Top Solana pools" };
@@ -219,7 +219,7 @@ function authorityText(value) {
 
 function renderContext() {
   const info = state.info;
-  const sampleNote = state.sample ? "Example context for the layout. These are not live GeckoTerminal scores." : "GeckoTerminal’s own fields. Long Tail does not turn them into a rating.";
+  const sampleNote = state.sample ? "Example numbers for the layout. Not a live GT score." : "GeckoTerminal's fields. I don't turn them into a rating.";
   const score = info && LT.num(info.gtScore) !== null ? LT.num(info.gtScore).toFixed(0) : "Not returned";
   const count = info && LT.num(info.holderCount) !== null ? LT.formatCount(info.holderCount) : "Not returned";
   const top10 = info && LT.num(info.top10Share) !== null ? `${LT.num(info.top10Share).toFixed(1)}%` : "Not returned";
@@ -232,11 +232,11 @@ function renderContext() {
     <span class="cite">${LT.escapeHtml(info?.endpoint || "GET /onchain/networks/solana/tokens/{token}/info")}</span></article>`;
 
   if (state.insightsStatus === "sample") {
-    els.insightsPanel.innerHTML = `<article class="context-card insight-card"><p class="eyebrow">CoinGecko AI insight</p><p>Coin Insights show up here on an Analyst plan or above, labeled as CoinGecko’s note. This example does not invent one.</p></article>`;
+    els.insightsPanel.innerHTML = `<article class="context-card insight-card"><p class="eyebrow">CoinGecko AI insight</p><p>Coin Insights show up here on Analyst and above, and they're labeled as CoinGecko's note. This example doesn't invent one.</p></article>`;
   } else if (state.insightsStatus === "loading") {
     els.insightsPanel.innerHTML = `<article class="context-card"><p class="muted">Checking Coin Insights.</p></article>`;
   } else if (state.insightsStatus === "unavailable") {
-    els.insightsPanel.innerHTML = `<article class="context-card insight-card"><p class="eyebrow">CoinGecko AI insight</p><p>Coin Insights did not load. They need an Analyst plan or above, and a CoinGecko coin id on the token. Nothing was filled in.</p><span class="cite">GET /insights</span></article>`;
+    els.insightsPanel.innerHTML = `<article class="context-card insight-card"><p class="eyebrow">CoinGecko AI insight</p><p>Coin Insights didn't load. That call needs Analyst or above, and a CoinGecko coin id on the token. I left this blank.</p><span class="cite">GET /insights</span></article>`;
   } else if (!state.insights.length) {
     els.insightsPanel.innerHTML = `<article class="context-card insight-card"><p class="eyebrow">CoinGecko AI insight</p><p>No Coin Insight was returned for this coin.</p><span class="cite">GET /insights</span></article>`;
   } else {
@@ -635,7 +635,7 @@ function poolsForFeed(pools, feed) {
 
 async function showLiveFeed(feed) {
   if (!state.configured) {
-    showMessage("Live feeds need COINGECKO_API_KEY on the server. You are still looking at the illustrative sample.", "error");
+    showMessage("Live feeds need COINGECKO_API_KEY on the server. You're still on the labeled sample.", "error");
     return;
   }
   const previous = { pools: state.pools, sample: state.sample, selected: state.selected, feed: state.feed };
@@ -663,7 +663,7 @@ async function showLiveFeed(feed) {
     state.loading = false;
     state.updatedAt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date());
     if (!state.pools.length) {
-      showMessage("CoinGecko returned no pools for that feed. No sample figures were substituted.", "error");
+      showMessage("CoinGecko returned no pools for that feed. I didn't fill the gap with the sample.", "error");
       renderAll();
       return;
     }
@@ -703,7 +703,7 @@ async function search(query) {
     return;
   }
   if (!state.configured) {
-    showMessage("Live search needs COINGECKO_API_KEY on the server. The illustrative sample is still on screen, and it is still labeled as a sample.", "error");
+    showMessage("Live search needs COINGECKO_API_KEY on the server. Still on the sample, and it's still labeled.", "error");
     return;
   }
   els.searchButton.disabled = true;
@@ -727,7 +727,7 @@ async function search(query) {
       state.holders = [];
       state.info = null;
       state.insightsStatus = "empty";
-      showMessage("No Solana pool matched. Sample figures were not filled in.", "error");
+      showMessage("No Solana pool matched. I didn't fill that with sample figures.", "error");
       renderAll();
       return;
     }
@@ -987,10 +987,10 @@ async function boot() {
       }
       await Promise.all(tasks);
     } else if (sharedToken()) {
-      showMessage("A shared mint is in the link. Live search needs a CoinGecko key, so the example stays on screen.", "error");
+      showMessage("This link has a mint, but live search needs a CoinGecko key. The example stays up.", "error");
     }
   } catch (error) {
-    showMessage(error.message || "Live status could not be checked. The illustrative sample stays on screen.", "error");
+    showMessage(error.message || "Couldn't check live status. The sample stays up.", "error");
   }
 }
 
