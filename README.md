@@ -2,7 +2,7 @@
 
 I got tired of seeing a Solana pool price treated like an exit. Long Tail is the desk I use before I repeat a number. It pulls CoinGecko on-chain data and writes a short finding: what stands out, which field it came from, and what that figure cannot prove.
 
-It does not recommend trades. I'm Kelvin, @PhorvaGuard.
+It does not recommend trades. I'm Kelvin, @ledumkelvin.
 
 Live site: https://long-tail-research.onrender.com
 
