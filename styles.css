@@ -86,6 +86,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .state-mark { width: 7px; height: 7px; border-radius: 50%; background: #e8a43c; }
 .live-state .state-mark { background: #1ca34a; }
 .data-state.live-state { color: #176d32; border-color: #c9e7d0; background: #f5fcf6; }
+.data-state.loading-state .state-mark { background: #8b95a5; animation: state-pulse 1s ease-in-out infinite; }
+.data-state.error-state { color: #9f2c28; border-color: #f0c8c6; background: #fff6f5; }
+.error-state .state-mark { background: var(--red); }
+@keyframes state-pulse { 50% { opacity: .35; } }
 
 .search-row { display: flex; gap: 9px; }
 .search-field { display: flex; min-width: 0; min-height: 46px; flex: 1; align-items: center; gap: 10px; padding: 0 13px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); transition: border-color .15s, box-shadow .15s; }
@@ -229,6 +233,9 @@ th[aria-sort="descending"] .sort-button::after { content: "↓"; color: var(--gr
 .token-title-line strong { font-size: 19px; font-weight: 700; letter-spacing: -.04em; }
 .token-title-line span { color: var(--text-secondary); font-size: 11px; font-weight: 600; }
 .token-address { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--text-muted); font-size: 10px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.token-website { color: var(--green-dark); font-weight: 600; text-decoration: none; }
+.token-website:hover { text-decoration: underline; }
+.token-description { display: -webkit-box; margin: 0; max-width: 68ch; overflow: hidden; color: var(--text-secondary); font-size: 11px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .pool-badge { display: inline-flex; flex: none; align-items: center; padding: 4px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-soft); color: var(--text-secondary); font-size: 10px; }
 .detail-tabs { display: flex; gap: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
 .detail-tabs::-webkit-scrollbar { display: none; }
@@ -305,7 +312,8 @@ th[aria-sort="descending"] .sort-button::after { content: "↓"; color: var(--gr
 .holder-row, .holder-view-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-secondary); font-size: 9px; }
 .holder-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .holder-percent, .holder-view-heading strong { color: var(--text); font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.holder-caveat { margin: 11px 0 0; padding-top: 9px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 9px; line-height: 1.45; }
+.holder-caveat, .holder-source-note { margin: 11px 0 0; padding-top: 9px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 9px; line-height: 1.45; }
+.holder-source-note { border-top: 0; padding-top: 0; }
 .holder-empty { padding: 12px; border-radius: 7px; background: var(--surface-soft); color: var(--text-muted); font-size: 10px; line-height: 1.5; }
 .analytics-viz { display: grid; gap: 16px; padding: 21px 4px; }
 .viz-kpi { display: grid; gap: 6px; }
@@ -500,6 +508,7 @@ th[aria-sort="descending"] .sort-button::after { content: "↓"; color: var(--gr
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  .data-state.loading-state .state-mark { animation: none; }
 }
 
 html[data-theme="dark"] {
@@ -524,6 +533,7 @@ html[data-theme="dark"] {
   --shadow: none;
 }
 html[data-theme="dark"] .data-state.live-state { color: #a9e5b7; border-color: #31573c; background: #19251c; }
+html[data-theme="dark"] .data-state.error-state { color: #ffb4b0; border-color: #5a3030; background: #2a1c1c; }
 html[data-theme="dark"] .highlight-row .pool-monogram, html[data-theme="dark"] .pool-monogram { background: #252b34; color: #c8d0db; border-color: #343c47; }
 html[data-theme="dark"] .market-table tbody tr:hover { background: #1b211a; }
 html[data-theme="dark"] .market-table tbody tr.selected-row { background: #1d291b; }

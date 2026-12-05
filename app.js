@@ -38,6 +38,8 @@ const elements = {
   observations: document.querySelector("#observations"),
   ratioNote: document.querySelector("#ratio-note"),
   holdersContent: document.querySelector("#holders-content"),
+  holdersSubtitle: document.querySelector("#holders-subtitle"),
+  holderCaveat: document.querySelector("#holder-caveat"),
   updatedAt: document.querySelector("#updated-at"),
   copyLink: document.querySelector("#copy-link"),
   downloadCsv: document.querySelector("#download-csv")
@@ -49,8 +51,15 @@ let activePeriod = "h24";
 let chartDays = 30;
 let analyticsView = "price";
 let isDemo = true;
-let ohlcvRows = [];
+let viewMode = "sample";
+let liveConfigured = false;
 let holderRows = [];
+let holderNote = "";
+let holderMode = "sample";
+let dataWarning = "";
+let selectionToken = 0;
+let viewRequest = 0;
+let booting = true;
 let currentUpdatedAt = "Demo figures are illustrative";
 let pendingPoolAddress = "";
 let activePoolFilter = "all";
@@ -61,11 +70,9 @@ let pageSize = 10;
 const WATCHLIST_STORAGE_KEY = "long-tail-watchlist-v1";
 const RECENT_STORAGE_KEY = "long-tail-recent-v1";
 const THEME_STORAGE_KEY = "long-tail-theme-v1";
+const DEFAULT_HOLDER_CAVEAT = "Addresses are not the same as people. Pool and program accounts can affect concentration readings.";
 let watchlist = readStoredList(WATCHLIST_STORAGE_KEY);
 let recentTokens = readStoredList(RECENT_STORAGE_KEY);
-const API_BASE_URL = "https://long-tail-research.onrender.com";
-const tokenLogoCache = new Map();
-const tokenLogoRequests = new Map();
 
 const demoPrices = [0.061, 0.062, 0.060, 0.064, 0.063, 0.066, 0.067, 0.065, 0.069, 0.071, 0.070, 0.073, 0.075, 0.073, 0.077, 0.078, 0.076, 0.079, 0.082, 0.080, 0.083, 0.082, 0.085, 0.087, 0.084, 0.086, 0.089, 0.087, 0.091, 0.093];
 
@@ -261,104 +268,34 @@ function showMessage(message, kind = "") {
 }
 
 function setDataState(label, state) {
-  elements.dataState.className = `data-state ${state === "live" ? "live-state" : "demo-state"}`;
+  const stateClass = state === "live" ? "live-state" : state === "error" ? "error-state" : state === "loading" ? "loading-state" : "demo-state";
+  elements.dataState.className = `data-state ${stateClass}`;
   elements.dataState.innerHTML = `<span class="state-mark" aria-hidden="true"></span><span>${escapeHtml(label)}</span>`;
-  elements.demoBanner.hidden = state === "live";
+  elements.demoBanner.hidden = state !== "demo";
 }
 
-function parsePoolResults(payload, query) {
-  const included = new Map((payload.included || []).map((item) => [item.id, item]));
-  const needle = query.trim().toLowerCase();
-
-  return (payload.data || []).map((pool) => {
-    const attributes = pool.attributes || {};
-    const baseId = pool.relationships?.base_token?.data?.id;
-    const quoteId = pool.relationships?.quote_token?.data?.id;
-    const base = included.get(baseId)?.attributes || {};
-    const quote = included.get(quoteId)?.attributes || {};
-    const dexId = pool.relationships?.dex?.data?.id;
-    const dex = included.get(dexId)?.attributes?.name || dexId || "DEX";
-    const tokens = [
-      { ...base, id: baseId, side: "base" },
-      { ...quote, id: quoteId, side: "quote" }
-    ];
-    const score = (token) => {
-      const fields = [token.address, token.name, token.symbol].map((field) => String(field || "").toLowerCase());
-      return fields.some((field) => field === needle) ? 3 : fields.some((field) => field.includes(needle)) ? 1 : 0;
-    };
-    const chosen = tokens.sort((left, right) => score(right) - score(left))[0];
-    const tokenAddress = chosen.address || chosen.id?.split("_").slice(1).join("_") || "";
-
-    return {
-      id: pool.id,
-      tokenName: chosen.name || "Unknown token",
-      symbol: chosen.symbol || "—",
-      imageUrl: chosen.image_url || chosen.imageUrl || "",
-      tokenAddress,
-      tokenSide: chosen.side,
-      poolAddress: attributes.address || "",
-      poolName: attributes.name || "Pool name unavailable",
-      dexName: dex,
-      price: chosen.side === "quote" ? attributes.quote_token_price_usd : attributes.base_token_price_usd,
-      priceChange: attributes.price_change_percentage || {},
-      volume: attributes.volume_usd || {},
-      reserve: attributes.reserve_in_usd,
-      transactions: attributes.transactions || {},
-      createdAt: attributes.pool_created_at,
-      marketCap: attributes.market_cap_usd,
-      fdv: attributes.fdv_usd,
-      history: [],
-      holders: []
-    };
-  });
-}
-
-async function apiRequest(route, payload) {
-  const response = await fetch(`${API_BASE_URL}${route}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
+async function apiRequest(route, payload, method = "POST") {
+  const options = { method, headers: { accept: "application/json" } };
+  if (method !== "GET" && method !== "HEAD") {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(payload || {});
+  }
+  let response;
+  try {
+    response = await fetch(route, options);
+  } catch {
+    const error = new Error("The research server could not be reached.");
+    error.code = "network";
+    throw error;
+  }
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(result.message || `The request failed with status ${response.status}.`);
+    const error = new Error(result.message || `The request failed with status ${response.status}.`);
+    error.code = result.code || (response.status === 429 ? "rate_limited" : "upstream");
+    error.status = response.status;
+    throw error;
   }
   return result;
-}
-
-async function fetchTokenLogo(tokenAddress) {
-  if (tokenLogoCache.has(tokenAddress)) return tokenLogoCache.get(tokenAddress);
-  if (tokenLogoRequests.has(tokenAddress)) return tokenLogoRequests.get(tokenAddress);
-
-  const request = apiRequest("/api/token-logo", { tokenAddress })
-    .then((payload) => {
-      const imageUrl = safeTokenImageUrl(payload.data?.attributes?.image_url);
-      tokenLogoCache.set(tokenAddress, imageUrl);
-      return imageUrl;
-    })
-    .catch(() => "")
-    .finally(() => tokenLogoRequests.delete(tokenAddress));
-
-  tokenLogoRequests.set(tokenAddress, request);
-  return request;
-}
-
-async function hydrateTokenLogos(poolResults) {
-  const addresses = new Set(poolResults
-    .filter((pool) => !safeTokenImageUrl(pool.imageUrl) && pool.tokenAddress)
-    .map((pool) => pool.tokenAddress));
-
-  await Promise.all([...addresses].map(async (tokenAddress) => {
-    const imageUrl = await fetchTokenLogo(tokenAddress);
-    if (!imageUrl) return;
-    poolResults.forEach((pool) => {
-      if (pool.tokenAddress === tokenAddress && !safeTokenImageUrl(pool.imageUrl)) {
-        pool.imageUrl = imageUrl;
-      }
-    });
-  }));
-
-  if (pools === poolResults) renderAll();
 }
 
 function currentPool() {
@@ -416,11 +353,17 @@ function getChange7d(pool) {
   return start && end !== null ? ((end / start) - 1) * 100 : null;
 }
 
-function normalizedDex(pool) {
-  return String(pool?.dexName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function dexFamily(pool) {
+  const haystack = `${pool?.dexId || ""} ${pool?.dexName || ""}`.toLowerCase();
+  if (haystack.includes("raydium")) return "raydium";
+  if (haystack.includes("orca")) return "orca";
+  if (haystack.includes("meteora")) return "meteora";
+  if (haystack.includes("pump")) return "pumpswap";
+  return haystack.replace(/[^a-z0-9]/g, "");
 }
 
 function isNewPool(pool) {
+  if (pool?.listedAsNew) return true;
   const created = Date.parse(pool?.createdAt || "");
   return Number.isFinite(created) && Date.now() - created <= 30 * 86400000;
 }
@@ -432,7 +375,7 @@ function getFilteredPools() {
   if (activePoolFilter === "new") visible = visible.filter(({ pool }) => isNewPool(pool));
   if (activePoolFilter === "watchlist") visible = visible.filter(({ pool }) => isWatched(pool));
   const selectedDex = elements.dexFilter.value;
-  if (selectedDex !== "all") visible = visible.filter(({ pool }) => normalizedDex(pool) === selectedDex.replace(/[^a-z0-9]/g, ""));
+  if (selectedDex !== "all") visible = visible.filter(({ pool }) => dexFamily(pool) === selectedDex);
 
   const valueFor = (pool) => ({
     rank: pools.indexOf(pool), name: String(pool.tokenName || pool.symbol || "").toLowerCase(),
@@ -479,6 +422,8 @@ function renderMarketRow(pool, rank, compact = false) {
   const selected = poolIndex === selectedIndex ? "selected-row" : "";
   const buyerCount = numeric(tx.buyers) === null ? "—" : formatCount(tx.buyers);
   const sellerCount = numeric(tx.sellers) === null ? "—" : formatCount(tx.sellers);
+  const buyCount = numeric(tx.buys) === null ? "—" : formatCount(tx.buys);
+  const sellCount = numeric(tx.sells) === null ? "—" : formatCount(tx.sells);
   const star = `<button class="star-button" type="button" data-watch-key="${escapeHtml(key)}" aria-pressed="${starred}" aria-label="${starred ? "Remove" : "Add"} ${escapeHtml(pool.tokenName)} ${starred ? "from" : "to"} watchlist" title="${starred ? "Remove from" : "Add to"} watchlist"><svg viewBox="0 0 20 20" fill="${starred ? "currentColor" : "none"}" aria-hidden="true"><path d="m10 2.8 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7L10 2.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>`;
   const token = `<button class="pool-select" type="button" data-pool-index="${poolIndex}" aria-label="Open ${escapeHtml(pool.tokenName)} pool details">
     ${tokenLogoMarkup(pool, `tone-${rank % 4}`)}
@@ -490,7 +435,7 @@ function renderMarketRow(pool, rank, compact = false) {
     <td class="rank-cell">${rank}</td><td>${token}</td><td>${tableUsd(pool.price)}</td>
     <td>${changeCell(pool.priceChange?.h1)}</td><td>${changeCell(pool.priceChange?.h24)}</td><td>${changeCell(getChange7d(pool))}</td>
     <td>${tableUsd(pool.volume?.h24, true)}</td><td>${tableUsd(pool.reserve, true)}</td>
-    <td><span class="value-main" title="Buyers / sellers in last 24 hours">${buyerCount} / ${sellerCount}</span></td><td>${sparklineMarkup(pool)}</td>
+    <td><span class="value-main" title="24h buyers / sellers. Buy transactions ${buyCount}, sell transactions ${sellCount}.">${buyerCount} / ${sellerCount}</span></td><td>${sparklineMarkup(pool)}</td>
   </tr>`;
 }
 
@@ -499,19 +444,21 @@ function highlightPools(kind, visible) {
   if (kind === "gainers") return results.filter((pool) => numeric(pool.priceChange?.h24) > 0).sort((a, b) => numeric(b.priceChange?.h24) - numeric(a.priceChange?.h24)).slice(0, 3);
   if (kind === "volume") return [...results].sort((a, b) => (numeric(b.volume?.h24) ?? -Infinity) - (numeric(a.volume?.h24) ?? -Infinity)).slice(0, 3);
   if (kind === "new") return results.filter(isNewPool).sort((a, b) => Date.parse(b.createdAt || "") - Date.parse(a.createdAt || "")).slice(0, 3);
-  return [...results].sort((a, b) => {
+  const trending = results.filter((pool) => pool.listedAsTrending);
+  const source = trending.length ? trending : results;
+  return [...source].sort((a, b) => {
     const trades = (pool) => (numeric(pool.transactions?.h24?.buys) || 0) + (numeric(pool.transactions?.h24?.sells) || 0);
     return trades(b) - trades(a) || (numeric(b.volume?.h24) ?? 0) - (numeric(a.volume?.h24) ?? 0);
   }).slice(0, 3);
 }
 
 function renderHighlights(visible) {
-  elements.highlightContext.textContent = isDemo ? "Sample data" : `${pools.length} search results`;
+  elements.highlightContext.textContent = isDemo ? "Sample data" : viewMode === "search" ? `${pools.length} search results` : "Live Solana pools";
   elements.highlightLists.forEach((list) => {
     const kind = list.dataset.highlightList;
     const items = highlightPools(kind, visible);
     if (!items.length) {
-      list.innerHTML = `<span class="highlight-empty">${pools.length ? "No matching data in this view" : "Search for a token to see results"}</span>`;
+      list.innerHTML = `<span class="highlight-empty">${pools.length ? "No matching data in this view" : "Pools will appear here when data is available"}</span>`;
       return;
     }
     list.innerHTML = items.map((pool) => {
@@ -525,13 +472,15 @@ function renderHighlights(visible) {
 }
 
 function renderMarketSummary(visible) {
-  const volumes = pools.map((pool) => numeric(pool.volume?.h24)).filter((value) => value !== null);
+  const volumes = visible.map(({ pool }) => numeric(pool.volume?.h24)).filter((value) => value !== null);
   const totalVolume = volumes.length ? volumes.reduce((sum, value) => sum + value, 0) : null;
   elements.marketPools.textContent = String(visible.length);
   elements.marketVolume.textContent = totalVolume === null ? "—" : compactUsd(totalVolume);
-  elements.marketVolume.title = totalVolume === null ? "No provider volume returned" : preciseUsd(totalVolume);
+  elements.marketVolume.title = totalVolume === null
+    ? "No provider volume returned"
+    : `${preciseUsd(totalVolume)} · sum of reported 24h volume for pools in this view`;
   elements.marketUpdated.textContent = isDemo ? "Sample data" : currentUpdatedAt;
-  elements.updatedAt.textContent = isDemo ? "Sample figures · no live data" : `Updated ${currentUpdatedAt}`;
+  elements.updatedAt.textContent = isDemo ? "Sample figures · no live data" : `Live data from CoinGecko · Updated ${currentUpdatedAt}`;
 }
 
 function renderRecentTokens() {
@@ -577,7 +526,11 @@ function renderTable() {
   elements.pageNumber.textContent = `${currentPage} / ${pages}`;
   elements.pagePrev.disabled = currentPage <= 1;
   elements.pageNext.disabled = currentPage >= pages;
-  elements.resultsCaption.textContent = count ? (isDemo ? "Illustrative example pools · fictional values" : `${count} pool${count === 1 ? "" : "s"} in this view · reported by CoinGecko`) : emptyMessage;
+  elements.resultsCaption.textContent = count
+    ? (isDemo ? "Illustrative example pools · fictional values" : viewMode === "search"
+      ? `${count} pool${count === 1 ? "" : "s"} in this view · live data from CoinGecko`
+      : `Live data from CoinGecko · ${count} Solana pool${count === 1 ? "" : "s"} in this view`)
+    : emptyMessage;
   elements.paginationCaption.title = count === pools.length ? "Search-result pool count" : `${count} visible from ${pools.length} search-result pools`;
   elements.highlightLists.forEach((list) => bindTokenLogoFallback(list));
   document.querySelectorAll("[data-sort-key]").forEach((button) => {
@@ -599,9 +552,12 @@ function renderMeasures(pool) {
   const reserve = numeric(pool.reserve);
   const ratio = volume !== null && reserve > 0 ? volume / reserve : null;
   const changeClass = change === null ? "" : change >= 0 ? "positive" : "negative";
+  const marketCap = numeric(pool.marketCap);
+  const fdv = numeric(pool.fdv);
+  const priceCaption = marketCap !== null ? `market cap ${compactUsd(marketCap)}` : fdv !== null ? `FDV ${compactUsd(fdv)}` : "selected pool token";
 
   elements.measureStrip.innerHTML = `
-    <div class="measure"><span class="measure-label">Price in USD</span><strong class="measure-value">${preciseUsd(pool.price)}</strong><span class="measure-caption">selected pool token</span></div>
+    <div class="measure"><span class="measure-label">Price in USD</span><strong class="measure-value">${preciseUsd(pool.price)}</strong><span class="measure-caption">${escapeHtml(priceCaption)}</span></div>
     <div class="measure"><span class="measure-label">Price change</span><strong class="measure-value ${changeClass}">${formatPct(change)}</strong><span class="measure-caption">last ${periodLabel()}</span></div>
     <div class="measure"><span class="measure-label">Reported volume</span><strong class="measure-value">${compactUsd(volume)}</strong><span class="measure-caption">selected period</span></div>
     <div class="measure"><span class="measure-label">Volume / reserve</span><strong class="measure-value">${ratio === null ? "Not available" : `${ratio.toFixed(2)}×`}</strong><span class="measure-caption">context ratio</span></div>`;
@@ -625,20 +581,52 @@ function renderMeasures(pool) {
   }
 }
 
+function holderAddressLabel(holder, index) {
+  const label = holder.label || `Address ${index + 1}`;
+  if (!holder.address || holder.kind === "bucket") return label;
+  return `${label} · ${shortenAddress(holder.address)}`;
+}
+
 function renderHolders() {
+  if (elements.holdersSubtitle) {
+    elements.holdersSubtitle.textContent = isDemo
+      ? "Illustrative sample shares"
+      : holderMode === "addresses"
+        ? "Largest addresses in the CoinGecko snapshot"
+        : holderMode === "distribution"
+          ? "Supply share by address rank"
+          : "Unavailable on this data plan";
+  }
+  if (elements.holderCaveat) {
+    elements.holderCaveat.textContent = !isDemo && holderMode === "distribution"
+      ? "These shares are a CoinGecko supply distribution by rank, not named wallets. Addresses are not the same as people."
+      : DEFAULT_HOLDER_CAVEAT;
+  }
   if (!holderRows.length) {
-    elements.holdersContent.innerHTML = '<div class="holder-empty">Top address data is unavailable for this sample or key. The holder endpoint can also return limited data for some tokens.</div>';
+    const empty = isDemo
+      ? "Top address data is unavailable for this sample. The live holder snapshot appears when CoinGecko returns one."
+      : (holderNote || "Holder concentration is not available for this token. Wallet-level lists need an Analyst plan or above, so this panel is left empty instead of filled with sample figures.");
+    elements.holdersContent.innerHTML = `<div class="holder-empty">${escapeHtml(empty)}</div>`;
     return;
   }
 
+  const buckets = holderRows.every((holder) => holder.kind === "bucket");
   const top = holderRows.slice(0, 10);
-  const share = top.reduce((sum, holder) => sum + (numeric(holder.percentage) || 0), 0);
+  const top10 = top.find((holder) => holder.key === "top_10");
+  const share = buckets
+    ? numeric(top10?.percentage)
+    : top.reduce((sum, holder) => sum + (numeric(holder.percentage) || 0), 0);
+  const summaryLabel = buckets
+    ? `of supply in the top 10 addresses${numeric(currentPool()?.holderCount) !== null ? ` · ${formatCount(currentPool().holderCount)} holders` : ""}`
+    : `combined share of top ${top.length} addresses`;
+  const summaryValue = share === null ? "—" : `${share.toFixed(1)}%`;
+  const note = !isDemo && holderNote ? `<p class="holder-source-note">${escapeHtml(holderNote)}</p>` : "";
   elements.holdersContent.innerHTML = `
-    <div class="holder-summary"><strong>${share.toFixed(1)}%</strong><span>combined share of top ${top.length} addresses</span></div>
-    <div class="holder-bar" role="img" aria-label="Top ${top.length} addresses hold ${share.toFixed(1)} percent combined">
+    <div class="holder-summary"><strong>${summaryValue}</strong><span>${escapeHtml(summaryLabel)}</span></div>
+    <div class="holder-bar" role="img" aria-label="${escapeHtml(summaryLabel)}">
       ${top.map((holder) => `<span class="holder-segment" style="width:${Math.max(0, Math.min(100, numeric(holder.percentage) || 0))}%"></span>`).join("")}
     </div>
-    <div class="holder-list">${top.map((holder, index) => `<div class="holder-row"><span class="holder-address">${escapeHtml(holder.label || `Address ${index + 1}`)} · ${escapeHtml(shortenAddress(holder.address))}</span><span class="holder-percent">${(numeric(holder.percentage) || 0).toFixed(2)}%</span></div>`).join("")}</div>`;
+    <div class="holder-list">${top.map((holder, index) => `<div class="holder-row"><span class="holder-address">${escapeHtml(holderAddressLabel(holder, index))}</span><span class="holder-percent">${(numeric(holder.percentage) || 0).toFixed(2)}%</span></div>`).join("")}</div>${note}`;
 }
 
 function drawChart(rows) {
@@ -769,26 +757,31 @@ function drawLiquidityChart(pool) {
 
 function drawHolderChart() {
   if (!holderRows.length) {
-    elements.chartFrame.innerHTML = '<div class="chart-empty">Holder data is not available for this token or API plan.</div>';
+    elements.chartFrame.innerHTML = `<div class="chart-empty">${escapeHtml(holderNote || "Holder data is not available for this token or API plan.")}</div>`;
     return;
   }
 
-  const top = holderRows.slice(0, 5);
-  const share = top.reduce((sum, holder) => sum + (numeric(holder.percentage) || 0), 0);
+  const buckets = holderRows.every((holder) => holder.kind === "bucket");
+  const top = holderRows.slice(0, buckets ? 4 : 5);
+  const top10 = top.find((holder) => holder.key === "top_10");
+  const share = buckets
+    ? (numeric(top10?.percentage) || 0)
+    : top.reduce((sum, holder) => sum + (numeric(holder.percentage) || 0), 0);
   const rows = top.map((holder, index) => {
     const percent = Math.max(0, Math.min(100, numeric(holder.percentage) || 0));
-    const label = holder.label || 'Address ' + (index + 1);
-    const address = shortenAddress(holder.address);
+    const label = holderAddressLabel(holder, index);
     return '<div class="holder-view-row"><div class="holder-view-heading">' +
-      '<span><i class="holder-key key-' + (index + 1) + '"></i>' + escapeHtml(label) + ' · ' + escapeHtml(address) + '</span>' +
+      '<span><i class="holder-key key-' + (index + 1) + '"></i>' + escapeHtml(label) + '</span>' +
       '<strong>' + percent.toFixed(2) + '%</strong></div>' +
       '<div class="metric-bar-track" role="img" aria-label="' + escapeHtml(label + ' holds ' + percent.toFixed(2) + ' percent') + '">' +
       '<span class="metric-bar-fill holder-fill key-' + (index + 1) + '" style="width:' + percent + '%"></span></div></div>';
   }).join('');
 
+  const holderKpi = buckets ? "Top 10 address share" : "Combined top-five share";
+  const holderCaption = buckets ? "CoinGecko supply distribution by rank" : "Provider snapshot across " + top.length + " addresses";
   elements.chartFrame.innerHTML = '<div class="analytics-viz holders-viz">' +
-    '<div class="viz-kpi"><span class="viz-label">Combined top-five share</span><strong>' + share.toFixed(1) + '%</strong>' +
-    '<span class="viz-caption">Provider snapshot across ' + top.length + ' addresses</span></div>' +
+    '<div class="viz-kpi"><span class="viz-label">' + holderKpi + '</span><strong>' + share.toFixed(1) + '%</strong>' +
+    '<span class="viz-caption">' + holderCaption + '</span></div>' +
     '<div class="holder-view-list">' + rows + '</div></div>';
 }
 
@@ -810,7 +803,7 @@ function renderAnalytics(pool) {
     setChartLegend([['buy', 'Buy transactions'], ['sell', 'Sell transactions']]);
     elements.chartFootnote.textContent = isDemo
       ? 'Illustrative sample. Buyer and seller counts are provider-style examples, not people.'
-      : 'CoinGecko-reported swaps and address counts. Addresses are not confirmed people.';
+      : 'Live data from CoinGecko. Addresses are not confirmed people.';
     drawFlowChart(pool);
     return;
   }
@@ -819,7 +812,9 @@ function renderAnalytics(pool) {
     elements.chartTitle.textContent = 'Liquidity context';
     elements.chartCaption.textContent = 'Period DEX volume compared with the pool’s current reserve';
     setChartLegend([['volume', 'Period volume'], ['reserve', 'Current reserve']]);
-    elements.chartFootnote.textContent = 'A flow-to-snapshot comparison, not a guaranteed exit price.';
+    elements.chartFootnote.textContent = isDemo
+      ? 'Illustrative sample. A flow-to-snapshot comparison, not a guaranteed exit price.'
+      : 'Live data from CoinGecko. A flow-to-snapshot comparison, not a guaranteed exit price.';
     drawLiquidityChart(pool);
     return;
   }
@@ -828,7 +823,9 @@ function renderAnalytics(pool) {
     elements.chartTitle.textContent = 'Holder concentration';
     elements.chartCaption.textContent = 'Share of supply in the provider’s top-address snapshot';
     setChartLegend([['holder', 'Share by address']]);
-    elements.chartFootnote.textContent = 'Addresses are not people; pool and program accounts may affect this view.';
+    elements.chartFootnote.textContent = isDemo
+      ? 'Illustrative sample. Addresses are not people; pool and program accounts may affect this view.'
+      : 'Live data from CoinGecko. Addresses are not people; pool and program accounts may affect this view.';
     drawHolderChart();
     return;
   }
@@ -840,7 +837,7 @@ function renderAnalytics(pool) {
   setChartLegend(hasOhlc ? [['candle', 'OHLC candle'], ['bar', 'Pool volume']] : [['line', 'Close price'], ['bar', 'Pool volume']]);
   elements.chartFootnote.textContent = isDemo
     ? 'Illustrative sample. No live data is connected.'
-    : 'CoinGecko API · ' + chartDays + ' daily observations requested · ' + currentUpdatedAt;
+    : `Live data from CoinGecko${dataWarning ? ` · ${dataWarning}` : ""}`;
   drawChart(pool.history || []);
 }
 
@@ -864,12 +861,15 @@ function renderBrief() {
 
   elements.briefSubtitle.textContent = `${pool.dexName} pool · observed at ${currentUpdatedAt}`;
   const tokenAddress = pool.tokenAddress || "Address not available";
+  const description = !isDemo && pool.description ? `<p class="token-description">${escapeHtml(pool.description)}</p>` : "";
+  const website = !isDemo && safeTokenImageUrl(pool.website) ? `<a class="token-website" href="${escapeHtml(pool.website)}" target="_blank" rel="noopener noreferrer">Website</a>` : "";
   elements.tokenHeading.innerHTML = `
     <div class="token-ident">
       ${tokenLogoMarkup(pool, "token-logo-large")}
       <div class="token-copy">
         <div class="token-title-line"><strong>${escapeHtml(pool.tokenName)}</strong><span>${escapeHtml(pool.symbol)}</span></div>
-        <span class="token-address">${escapeHtml(tokenAddress)}</span>
+        <span class="token-address">${escapeHtml(tokenAddress)}${website ? ` <span class="pool-separator">·</span> ${website}` : ""}</span>
+        ${description}
       </div>
     </div>
     <span class="pool-badge">${escapeHtml(pool.poolName)}</span>`;
@@ -934,47 +934,150 @@ function setAnalyticsView(view) {
   renderBrief();
 }
 
+function syncSampleButton() {
+  const showLive = liveConfigured && isDemo;
+  elements.sampleButton.textContent = showLive ? "Show live data" : "Load example";
+}
+
+function applyLivePools(payload, mode) {
+  pools = (payload.pools || []).map((pool) => ({ ...pool, history: Array.isArray(pool.history) ? pool.history : [], holders: [] }));
+  viewMode = mode;
+  isDemo = false;
+  holderMode = "unavailable";
+  holderRows = [];
+  holderNote = "";
+  dataWarning = payload.stale ? "cached copy" : "";
+  currentUpdatedAt = payload.stale ? `${timeLabel()} · cached` : timeLabel();
+  syncSampleButton();
+  setDataState("Live data from CoinGecko", "live");
+}
+
+function applyTokenDetails(pool, payload) {
+  if (!payload) return;
+  const imageUrl = safeTokenImageUrl(payload.imageUrl);
+  if (imageUrl) pool.imageUrl = imageUrl;
+  if (payload.name) pool.tokenName = payload.name;
+  if (payload.symbol) pool.symbol = payload.symbol;
+  pool.description = payload.description || "";
+  pool.website = Array.isArray(payload.websites) ? payload.websites.find((url) => safeTokenImageUrl(url)) || "" : "";
+  pool.holderCount = numeric(payload.holderCount);
+  holderRows = Array.isArray(payload.holders) ? payload.holders : [];
+  holderMode = payload.holderMode || (holderRows.length ? "distribution" : "unavailable");
+  holderNote = payload.holderMessage || "";
+}
+
 async function selectPool(index) {
   selectedIndex = index;
+  const requestId = ++selectionToken;
   const pool = currentPool();
   if (!pool) return;
   recordRecent(pool);
-  ohlcvRows = pool.history || [];
-  holderRows = (pool.holders || []).map((percentage, holderIndex) => ({
-    label: `Sample address ${holderIndex + 1}`,
-    address: `Sample address ${holderIndex + 1}`,
-    percentage
-  }));
-  pool.history = ohlcvRows;
+  if (isDemo) {
+    holderMode = "sample";
+    holderNote = "";
+    holderRows = (pool.holders || []).map((percentage, holderIndex) => ({
+      label: `Sample address ${holderIndex + 1}`,
+      address: `Sample address ${holderIndex + 1}`,
+      percentage
+    }));
+    renderAll();
+    return;
+  }
+
+  holderRows = [];
+  holderNote = "";
+  holderMode = "unavailable";
   renderAll();
+  elements.chartFootnote.textContent = "Loading daily candles from CoinGecko.";
+  if (!(pool.history || []).length) {
+    elements.chartFrame.innerHTML = '<div class="chart-empty">Loading daily candles from CoinGecko.</div>';
+  }
+  elements.holdersContent.innerHTML = '<div class="holder-empty">Loading holder context from CoinGecko.</div>';
 
-  if (isDemo || !pool.poolAddress || !pool.tokenAddress) return;
+  const [ohlcvResult, tokenResult] = await Promise.allSettled([
+    apiRequest("/api/ohlcv", { poolAddress: pool.poolAddress, tokenAddress: pool.tokenAddress, limit: 30 }),
+    pool.tokenAddress ? apiRequest("/api/token", { tokenAddress: pool.tokenAddress }) : Promise.resolve(null)
+  ]);
+  if (requestId !== selectionToken || currentPool() !== pool) return;
 
-  elements.chartFootnote.textContent = "Loading historical candles from CoinGecko API.";
-  elements.holdersContent.innerHTML = '<div class="holder-empty">Loading the provider holder snapshot.</div>';
+  if (ohlcvResult.status === "fulfilled") {
+    pool.history = Array.isArray(ohlcvResult.value.rows) ? ohlcvResult.value.rows : [];
+    if (ohlcvResult.value.stale) dataWarning = "cached copy";
+  } else {
+    pool.history = pool.history || [];
+    showMessage(ohlcvResult.reason?.message || "Daily candles could not be loaded.", "error");
+  }
 
-  const historyPromise = apiRequest("/api/ohlcv", {
-    poolAddress: pool.poolAddress,
-    tokenAddress: pool.tokenAddress
-  }).then((payload) => {
-    const list = payload.data?.attributes?.ohlcv_list || [];
-    pool.history = list.map((row) => ({
-      timestamp: numeric(row[0]), open: numeric(row[1]), high: numeric(row[2]), low: numeric(row[3]), close: numeric(row[4]), volume: numeric(row[5])
-    })).filter((row) => Number.isFinite(row.timestamp) && Number.isFinite(row.close)).sort((a, b) => a.timestamp - b.timestamp);
-  }).catch(() => {
-    pool.history = [];
-  });
+  if (tokenResult.status === "fulfilled") {
+    applyTokenDetails(pool, tokenResult.value);
+    recordRecent(pool);
+  } else {
+    holderRows = [];
+    holderMode = "unavailable";
+    holderNote = tokenResult.reason?.message || "Holder concentration could not be loaded.";
+    showMessage(holderNote, "error");
+  }
 
-  const holdersPromise = apiRequest("/api/holders", { tokenAddress: pool.tokenAddress })
-    .then((payload) => { holderRows = payload.data?.attributes?.holders || []; })
-    .catch(() => { holderRows = []; });
-
-  await Promise.all([historyPromise, holdersPromise]);
-  currentUpdatedAt = timeLabel();
+  currentUpdatedAt = dataWarning ? `${timeLabel()} · cached` : timeLabel();
   renderAll();
 }
 
+async function loadSparklines(list) {
+  const targets = list.filter((pool) => pool.poolAddress && (pool.history || []).length < 2).slice(0, 6);
+  for (const pool of targets) {
+    try {
+      const payload = await apiRequest("/api/ohlcv", {
+        poolAddress: pool.poolAddress,
+        tokenAddress: pool.tokenAddress,
+        limit: 8
+      });
+      if (!pools.includes(pool) || (pool.history || []).length >= 8) continue;
+      pool.history = Array.isArray(payload.rows) ? payload.rows : [];
+      renderTable();
+    } catch (error) {
+      if (error.code === "rate_limited" || error.status === 429) {
+        showMessage("Some 7-day trends were not loaded because CoinGecko rate limited the request. Cached trends fill in on a later refresh.", "error");
+      }
+      break;
+    }
+  }
+}
+
+async function loadMarkets() {
+  const requestId = ++viewRequest;
+  renderLoadingRows();
+  setDataState("Loading live CoinGecko data", "loading");
+  elements.demoBanner.hidden = true;
+  showMessage("Loading Solana DEX pools from CoinGecko…");
+  try {
+    const payload = await apiRequest("/api/markets", null, "GET");
+    if (requestId !== viewRequest) return;
+    if (!Array.isArray(payload.pools) || !payload.pools.length) {
+      throw new Error(payload.warning || "CoinGecko returned no Solana pools.");
+    }
+    activePoolFilter = "all";
+    currentPage = 1;
+    elements.dexFilter.value = "all";
+    applyLivePools(payload, "markets");
+    selectedIndex = 0;
+    const warning = payload.warning ? `${payload.warning} ` : "";
+    showMessage(`${warning}Live Solana DEX pools from CoinGecko.`.trim(), payload.warning ? "error" : "success");
+    renderAll();
+    await selectPool(0);
+    void loadSparklines(pools);
+  } catch (error) {
+    if (requestId !== viewRequest) return;
+    loadExample();
+    showMessage(`${error.message || "Live CoinGecko data could not be loaded."} Showing illustrative sample data instead.`, "error");
+  }
+}
+
 async function searchLive(query) {
+  const requestId = ++viewRequest;
+  if (!liveConfigured) {
+    showMessage("Live CoinGecko search is not configured on this server. The table is showing the illustrative sample.", "error");
+    return;
+  }
   activePoolFilter = "all";
   currentPage = 1;
   elements.dexFilter.value = "all";
@@ -985,68 +1088,115 @@ async function searchLive(query) {
 
   try {
     const payload = await apiRequest("/api/search", { query });
-    pools = parsePoolResults(payload, query);
-    if (!pools.length) {
+    if (requestId !== viewRequest) return;
+    if (!Array.isArray(payload.pools) || !payload.pools.length) {
+      pools = [];
+      viewMode = "search";
       isDemo = false;
       pendingPoolAddress = "";
       holderRows = [];
-      ohlcvRows = [];
+      holderNote = "";
       selectedIndex = 0;
       currentUpdatedAt = timeLabel();
-      elements.resultsCaption.textContent = "No DEX pools returned for this Solana search";
-      setDataState("Live search · no results", "live");
+      setDataState("Live data from CoinGecko", "live");
       showMessage("No Solana pools matched this search. Try a different token name or mint address.");
       renderAll();
       return;
     }
 
-    isDemo = false;
     const linkedIndex = pendingPoolAddress
-      ? pools.findIndex((pool) => pool.poolAddress === pendingPoolAddress)
+      ? payload.pools.findIndex((pool) => pool.poolAddress === pendingPoolAddress)
       : -1;
+    applyLivePools(payload, "search");
     selectedIndex = linkedIndex >= 0 ? linkedIndex : 0;
     pendingPoolAddress = "";
-    holderRows = [];
-    ohlcvRows = [];
-    currentUpdatedAt = timeLabel();
-    elements.resultsCaption.textContent = `${pools.length} Solana DEX pool${pools.length === 1 ? "" : "s"} returned by CoinGecko`;
-    setDataState("Live CoinGecko data", "live");
-    showMessage(`Found ${pools.length} pool${pools.length === 1 ? "" : "s"}. Select one to inspect its brief.`, "success");
+    const found = `Found ${pools.length} pool${pools.length === 1 ? "" : "s"}. Select one to inspect its brief.`;
+    showMessage(payload.warning ? `${payload.warning} ${found}` : found, payload.warning ? "error" : "success");
     renderAll();
-    void hydrateTokenLogos(pools);
     await selectPool(selectedIndex);
+    void loadSparklines(pools);
   } catch (error) {
-    renderAll();
-    showMessage(error.message || "CoinGecko could not complete this search. Try again.", "error");
+    setDataState(isDemo ? "Illustrative sample" : "Live data from CoinGecko", isDemo ? "demo" : error.code === "rate_limited" ? "error" : "live");
+    if (requestId === viewRequest) {
+      renderAll();
+      showMessage(error.message || "CoinGecko could not complete this search. Try again.", "error");
+    }
   } finally {
     elements.searchButton.disabled = false;
-    elements.searchButton.querySelector("span").textContent = "Search token";
+    elements.searchButton.querySelector("span").textContent = "Search";
   }
 }
 
 function loadExample() {
+  viewRequest += 1;
   pendingPoolAddress = "";
   pools = makeDemoPools();
   selectedIndex = 0;
-  activePeriod = "h24";
-  chartDays = 30;
-  analyticsView = "price";
+  viewMode = "sample";
   isDemo = true;
+  holderMode = "sample";
+  holderNote = "";
+  dataWarning = "";
   activePoolFilter = "all";
   currentPage = 1;
   sortKey = "rank";
   sortDirection = "ascending";
   elements.dexFilter.value = "all";
-  holderRows = pools[0].holders.map((percentage, index) => ({ label: `Sample address ${index + 1}`, address: `Sample address ${index + 1}`, percentage }));
-  ohlcvRows = pools[0].history;
-  currentUpdatedAt = "Demo figures are illustrative";
-  elements.tokenQuery.value = "";
-  elements.resultsCaption.textContent = "Illustrative sample metrics · real token names and logos";
+  activePeriod = "h24";
+  chartDays = 30;
+  analyticsView = "price";
   document.querySelectorAll("[data-period]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.period === "h24")));
-  document.querySelectorAll("[data-chart-range]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.chartRange === "30")));
-  setDataState("Illustrative demo data", "demo");
-  showMessage("Example loaded. Token names and logos are real; the market figures are illustrative.");
+  document.querySelectorAll("[data-chart-range]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.chartRange) === "30")));
+  holderRows = pools[0].holders.map((percentage, index) => ({ label: `Sample address ${index + 1}`, address: `Sample address ${index + 1}`, percentage }));
+  currentUpdatedAt = "Demo figures are illustrative";
+  elements.resultsCaption.textContent = "Illustrative sample metrics · real token names and logos";
+  syncSampleButton();
+  setDataState("Illustrative sample", "demo");
+  showMessage(liveConfigured
+    ? "Example loaded. Token names and logos are real; the market figures are illustrative."
+    : "");
   renderAll();
+}
+
+function applySharedSettings(params) {
+  const sharedPeriod = params.get("period");
+  const sharedView = params.get("view");
+  const sharedDays = Number(params.get("days"));
+  if (["h1", "h6", "h24"].includes(sharedPeriod)) activePeriod = sharedPeriod;
+  if (["price", "flow", "liquidity", "holders"].includes(sharedView)) analyticsView = sharedView;
+  if ([7, 30].includes(sharedDays)) chartDays = sharedDays;
+  document.querySelectorAll("[data-period]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.period === activePeriod)));
+  document.querySelectorAll("[data-chart-range]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.chartRange) === chartDays)));
+}
+
+async function boot() {
+  renderLoadingRows();
+  setDataState("Loading market data", "loading");
+  let status = { configured: false };
+  try {
+    status = await apiRequest("/api/status", null, "GET");
+  } catch {
+    status = { configured: false };
+  }
+  liveConfigured = Boolean(status.configured);
+  booting = false;
+  const shared = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  if (shared.has("token")) applySharedSettings(shared);
+  if (liveConfigured && shared.has("token")) {
+    elements.tokenQuery.value = shared.get("token") || "";
+    pendingPoolAddress = shared.get("pool") || "";
+    await searchLive(elements.tokenQuery.value.trim());
+    return;
+  }
+  if (liveConfigured) {
+    await loadMarkets();
+    return;
+  }
+  loadExample();
+  if (shared.has("token")) {
+    elements.tokenQuery.value = shared.get("token") || "";
+    showMessage("This shared link needs COINGECKO_API_KEY on the server. Showing the illustrative sample instead.", "error");
+  }
 }
 
 function downloadCsv() {
@@ -1114,6 +1264,10 @@ async function copyBriefLink() {
 elements.searchForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const query = elements.tokenQuery.value.trim();
+  if (booting) {
+    showMessage("Still checking whether live CoinGecko data is configured.");
+    return;
+  }
   if (!query) {
     showMessage("Enter a token name, symbol, or mint address.", "error");
     elements.tokenQuery.focus();
@@ -1121,7 +1275,13 @@ elements.searchForm.addEventListener("submit", (event) => {
   }
   searchLive(query);
 });
-elements.sampleButton.addEventListener("click", loadExample);
+elements.sampleButton.addEventListener("click", () => {
+  if (liveConfigured && isDemo) {
+    void loadMarkets();
+    return;
+  }
+  loadExample();
+});
 elements.downloadCsv.addEventListener("click", downloadCsv);
 elements.copyLink.addEventListener("click", copyBriefLink);
 elements.themeToggle.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
@@ -1196,19 +1356,4 @@ document.querySelectorAll("[data-chart-range]").forEach((button) => button.addEv
 document.querySelectorAll("[data-analytics-view]").forEach((button) => button.addEventListener("click", () => setAnalyticsView(button.dataset.analyticsView)));
 
 applyTheme((() => { try { return localStorage.getItem(THEME_STORAGE_KEY); } catch { return "light"; } })());
-loadExample();
-const sharedBrief = new URLSearchParams(window.location.hash.slice(1));
-if (sharedBrief.has("token")) {
-  elements.tokenQuery.value = sharedBrief.get("token") || "";
-  pendingPoolAddress = sharedBrief.get("pool") || "";
-  const sharedPeriod = sharedBrief.get("period");
-  const sharedView = sharedBrief.get("view");
-  const sharedDays = Number(sharedBrief.get("days"));
-  if (["h1", "h6", "h24"].includes(sharedPeriod)) activePeriod = sharedPeriod;
-  if (["price", "flow", "liquidity", "holders"].includes(sharedView)) analyticsView = sharedView;
-  if ([7, 30].includes(sharedDays)) chartDays = sharedDays;
-  document.querySelectorAll("[data-period]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.period === activePeriod)));
-  document.querySelectorAll("[data-chart-range]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.chartRange) === chartDays)));
-  renderAll();
-  showMessage("Shared research view ready. Search to refresh this token’s live evidence.");
-}
+void boot();

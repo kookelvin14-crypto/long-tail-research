@@ -1,12 +1,13 @@
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { createApi, getConfig } = require("./coingecko");
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || (process.env.RENDER === "true" ? "0.0.0.0" : "127.0.0.1");
-const API_BASE = "https://pro-api.coingecko.com/api/v3";
 const MAX_BODY_BYTES = 24 * 1024;
+const api = createApi();
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
@@ -49,26 +50,6 @@ function readJson(request) {
   });
 }
 
-function requireCredentials() {
-  const apiKey = typeof process.env.COINGECKO_API_KEY === "string"
-    ? process.env.COINGECKO_API_KEY.trim()
-    : "";
-  if (apiKey.length < 8 || apiKey.length > 512) {
-    const error = new Error("Live CoinGecko data is not configured on the server yet.");
-    error.statusCode = 503;
-    throw error;
-  }
-  return apiKey;
-}
-
-function requireAddress(value, label) {
-  const address = typeof value === "string" ? value.trim() : "";
-  if (!address || address.length > 100 || !/^[a-zA-Z0-9]+$/.test(address)) {
-    throw new Error(`Enter a valid ${label}.`);
-  }
-  return address;
-}
-
 function apiCorsHeaders(request) {
   const origin = request.headers.origin || "";
   const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
@@ -80,45 +61,16 @@ function apiCorsHeaders(request) {
     : {};
 }
 
-async function forwardToCoinGecko(url, apiKey, response, corsHeaders) {
-  const upstream = await fetch(url, {
-    headers: {
-      accept: "application/json",
-      "x-cg-pro-api-key": apiKey
-    },
-    signal: AbortSignal.timeout(20000)
-  });
-
-  const raw = await upstream.text();
-  let payload;
-  try {
-    payload = JSON.parse(raw);
-  } catch {
-    payload = { message: "CoinGecko returned an unreadable response." };
-  }
-
-  if (!upstream.ok) {
-    const message = payload?.status?.error_message || payload?.error || payload?.message;
-    sendJson(response, upstream.status, {
-      message: typeof message === "string" ? message : "CoinGecko could not complete this request."
-    }, corsHeaders);
-    return;
-  }
-
-  sendJson(response, 200, payload, corsHeaders);
-}
-
-async function handleApi(request, response, pathname) {
+async function handleApi(request, response, requestUrl) {
   const corsHeaders = apiCorsHeaders(request);
-
   if (request.method === "OPTIONS") {
     if (!corsHeaders["Access-Control-Allow-Origin"]) {
-      sendJson(response, 403, { message: "This site is not allowed to use the API." });
+      sendJson(response, 403, { code: "forbidden", message: "This site is not allowed to use the API." });
       return;
     }
     response.writeHead(204, {
       ...corsHeaders,
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
       "Access-Control-Max-Age": "600"
     });
@@ -126,58 +78,23 @@ async function handleApi(request, response, pathname) {
     return;
   }
 
-  if (request.method !== "POST") {
-    sendJson(response, 405, { message: "Use POST for API requests." }, corsHeaders);
+  if (request.method !== "GET" && request.method !== "POST") {
+    sendJson(response, 405, { code: "method", message: "Use GET or POST for API requests." }, corsHeaders);
     return;
   }
 
-  let body;
   try {
-    body = await readJson(request);
-    const apiKey = requireCredentials();
-
-    if (pathname === "/api/search") {
-      const query = typeof body.query === "string" ? body.query.trim().slice(0, 120) : "";
-      if (!query) throw new Error("Enter a token name, symbol, or mint address.");
-      const url = new URL(`${API_BASE}/onchain/search/pools`);
-      url.searchParams.set("query", query);
-      url.searchParams.set("network", "solana");
-      url.searchParams.set("include", "base_token,quote_token,dex");
-      url.searchParams.set("page", "1");
-      await forwardToCoinGecko(url, apiKey, response, corsHeaders);
-      return;
-    }
-
-    if (pathname === "/api/token-logo") {
-      const token = requireAddress(body.tokenAddress, "token address");
-      const url = new URL(`${API_BASE}/onchain/networks/solana/tokens/${encodeURIComponent(token)}`);
-      await forwardToCoinGecko(url, apiKey, response, corsHeaders);
-      return;
-    }
-
-    if (pathname === "/api/ohlcv") {
-      const pool = requireAddress(body.poolAddress, "pool address");
-      const token = typeof body.tokenAddress === "string" ? body.tokenAddress.trim() : "";
-      const url = new URL(`${API_BASE}/onchain/networks/solana/pools/${encodeURIComponent(pool)}/ohlcv/day`);
-      url.searchParams.set("limit", "30");
-      url.searchParams.set("currency", "usd");
-      if (token) url.searchParams.set("token", requireAddress(token, "token address"));
-      await forwardToCoinGecko(url, apiKey, response, corsHeaders);
-      return;
-    }
-
-    if (pathname === "/api/holders") {
-      const token = requireAddress(body.tokenAddress, "token address");
-      const url = new URL(`${API_BASE}/onchain/networks/solana/tokens/${encodeURIComponent(token)}/top_holders`);
-      url.searchParams.set("holders", "10");
-      await forwardToCoinGecko(url, apiKey, response, corsHeaders);
-      return;
-    }
-
-    sendJson(response, 404, { message: "API route not found." }, corsHeaders);
+    const body = request.method === "POST" ? await readJson(request) : {};
+    const query = Object.fromEntries(requestUrl.searchParams.entries());
+    const result = await api.handle(request.method, requestUrl.pathname, query, body);
+    sendJson(response, result.status, result.body, corsHeaders);
   } catch (error) {
     if (!response.headersSent && !response.destroyed) {
-      sendJson(response, error.statusCode || 400, { message: error.message || "The request could not be completed." }, corsHeaders);
+      const tooLarge = error.message === "Request is too large.";
+      sendJson(response, tooLarge ? 413 : 400, {
+        code: "bad_request",
+        message: error.message || "The request could not be completed."
+      }, corsHeaders);
     }
   }
 }
@@ -215,20 +132,32 @@ async function serveStatic(response, pathname) {
   }
 }
 
-const server = http.createServer(async (request, response) => {
-  const requestUrl = new URL(request.url || "/", `http://${HOST}:${PORT}`);
-  if (requestUrl.pathname.startsWith("/api/")) {
-    await handleApi(request, response, requestUrl.pathname);
-    return;
-  }
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    response.writeHead(405);
-    response.end("Method not allowed");
-    return;
-  }
-  await serveStatic(response, requestUrl.pathname);
-});
+function startServer() {
+  const server = http.createServer(async (request, response) => {
+    const requestUrl = new URL(request.url || "/", `http://${HOST}:${PORT || 4173}`);
+    if (requestUrl.pathname.startsWith("/api/")) {
+      await handleApi(request, response, requestUrl);
+      return;
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      response.writeHead(405);
+      response.end("Method not allowed");
+      return;
+    }
+    await serveStatic(response, requestUrl.pathname);
+  });
+  return server;
+}
 
-server.listen(PORT, HOST, () => {
-  process.stdout.write(`Long Tail Research is ready at http://${HOST}:${PORT}\n`);
-});
+if (require.main === module) {
+  const server = startServer();
+  server.listen(PORT, HOST, () => {
+    const address = server.address();
+    const config = getConfig(process.env);
+    const mode = config.configured ? `${config.plan} key configured` : "no API key, illustrative sample";
+    process.stdout.write(`CoinGecko onchain: ${mode}\n`);
+    process.stdout.write(`Long Tail Research is ready at http://${HOST}:${address.port}\n`);
+  });
+}
+
+module.exports = { startServer };

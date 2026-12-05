@@ -9,16 +9,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=3">
-    <script src="./app.js?v=4" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=4">
+    <script src="./app.js?v=5" defer></script>
   </head>
   <body>
     <div class="market-strip">
       <div class="page-container market-strip-inner">
         <div class="market-network"><span class="solana-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>Solana markets</strong></div>
-        <div class="market-stat"><span>Pools in view</span><strong id="market-pools">3</strong></div>
-        <div class="market-stat"><span>24h DEX volume</span><strong id="market-volume">$4.6m</strong></div>
-        <div class="market-stat market-updated"><span>Updated</span><strong id="market-updated">Sample data</strong></div>
+        <div class="market-stat"><span>Pools in view</span><strong id="market-pools">—</strong></div>
+        <div class="market-stat"><span title="Sum of reported 24h volume for the pools in this view">24h DEX volume</span><strong id="market-volume">—</strong></div>
+        <div class="market-stat market-updated"><span>Updated</span><strong id="market-updated">Loading</strong></div>
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch theme">
           <svg class="theme-icon-moon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.3 12.5A6.8 6.8 0 0 1 7.5 3.7a6.8 6.8 0 1 0 8.8 8.8Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <svg class="theme-icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.5"/><path d="M10 2v1.7m0 12.6V18m8-8h-1.7M3.7 10H2m13.7-5.7-1.2 1.2M5.5 14.5l-1.2 1.2m11.4 0-1.2-1.2M5.5 5.5 4.3 4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -63,7 +63,7 @@
           <h1>Solana long-tail token research</h1>
           <p>Compare DEX pools, price movement, liquidity and holder context before you share a finding.</p>
         </div>
-        <div id="data-state" class="data-state demo-state"><span class="state-mark" aria-hidden="true"></span><span>Illustrative demo data</span></div>
+        <div id="data-state" class="data-state loading-state"><span class="state-mark" aria-hidden="true"></span><span>Loading market data</span></div>
       </section>
 
       <form class="search-row" id="search-form">
@@ -77,7 +77,7 @@
         <button class="sample-button" id="sample-button" type="button">Load example</button>
       </form>
 
-      <div class="demo-banner" id="demo-banner" role="note"><span class="demo-tag">Sample</span><span>Token names and logos are real; market figures are illustrative. Search a token for live data.</span></div>
+      <div class="demo-banner" id="demo-banner" role="note" hidden><span class="demo-tag">Sample</span><span>Token names and logos are real; market figures are illustrative. Live CoinGecko data appears when the server has an API key.</span></div>
       <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
 
       <section class="highlights-section" id="trending" aria-labelledby="highlights-title">
@@ -97,7 +97,7 @@
 
       <section class="markets-section" id="markets" aria-labelledby="markets-title">
         <div class="section-heading markets-heading">
-          <div><h2 id="markets-title">Solana DEX pools</h2><p id="results-caption">Illustrative pools for the example report</p></div>
+          <div><h2 id="markets-title">Solana DEX pools</h2><p id="results-caption">Loading Solana DEX pools</p></div>
           <div class="period-switch" role="group" aria-label="Pool activity period">
             <button type="button" data-period="h1" aria-pressed="false">1h</button><button type="button" data-period="h6" aria-pressed="false">6h</button><button type="button" data-period="h24" aria-pressed="true">24h</button>
           </div>
@@ -137,7 +137,7 @@
           </table>
         </div>
         <div class="table-footer">
-          <span id="pool-pagination-caption">Showing 3 pools</span>
+          <span id="pool-pagination-caption">Loading pools</span>
           <div class="pagination-controls"><label>Rows<select id="page-size" aria-label="Rows per page"><option value="10">10</option><option value="20">20</option></select></label><button type="button" id="page-prev" aria-label="Previous page" disabled>‹</button><span id="page-number">1 / 1</span><button type="button" id="page-next" aria-label="Next page" disabled>›</button></div>
         </div>
         <div class="data-attribution"><span>On-chain data provided by</span><a href="https://www.coingecko.com/en/api?utm_source=longtailresearch&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">CoinGecko API</a></div>
@@ -164,7 +164,7 @@
             </div>
             <div class="chart-legend" id="chart-legend" aria-live="polite"><span><i class="legend-line"></i>Price in USD</span><span><i class="legend-bar"></i>Pool volume</span></div>
             <div class="chart-frame" id="chart-frame" aria-live="polite"></div>
-            <div class="chart-footnote" id="chart-footnote">Illustrative sample. No live data is connected.</div>
+            <div class="chart-footnote" id="chart-footnote">Loading price history.</div>
           </section>
           <div class="detail-side">
             <section class="observation-panel" id="insight-panel">
@@ -172,9 +172,9 @@
               <div id="observations" class="observations"></div><div class="ratio-note" id="ratio-note"></div>
             </section>
             <section class="holders-panel" id="holders-panel">
-              <div class="panel-heading holders-heading"><div><h2>Holder concentration</h2><p>Share of supply in the provider snapshot</p></div><span class="beta-label">Beta</span></div>
+              <div class="panel-heading holders-heading"><div><h2>Holder concentration</h2><p id="holders-subtitle">Share of supply in the provider snapshot</p></div><span class="beta-label">Beta</span></div>
               <div id="holders-content" class="holders-content"></div>
-              <p class="holder-caveat">Addresses are not the same as people. Pool and program accounts can affect concentration readings.</p>
+              <p class="holder-caveat" id="holder-caveat">Addresses are not the same as people. Pool and program accounts can affect concentration readings.</p>
             </section>
           </div>
         </div>
@@ -195,7 +195,7 @@
     <footer class="site-footer"><div class="page-container footer-inner">
       <div class="footer-brand"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M7 25.4c3.5-7 9.2-11.2 18-14.6M9.5 29c4.7-4.9 10-7.6 19-9M15 31.2c4-2.5 8-3.5 13.7-3.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="26.8" cy="9.2" r="2.8" fill="currentColor"/></svg></span><span class="brand-copy"><strong>Long Tail</strong><span>Research</span></span></a><p>Solana token evidence, with context.</p></div>
       <div class="footer-column"><strong>Research</strong><a href="#markets">DEX pools</a><a href="#token-detail">Token overview</a><a href="#method-notes">Method notes</a></div>
-      <div class="footer-column"><strong>Data</strong><a href="https://www.coingecko.com/en/api?utm_source=longtailresearch&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">CoinGecko API</a><span id="updated-at">Demo figures are illustrative</span></div>
+      <div class="footer-column"><strong>Data</strong><a href="https://www.coingecko.com/en/api?utm_source=longtailresearch&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer">CoinGecko API</a><span id="updated-at">Loading data source</span></div>
       <p class="footer-disclaimer">Market data can be delayed or incomplete. Pool liquidity is not a guaranteed exit price. Holder addresses do not necessarily represent individual people.</p>
       <span class="footer-copyright">© <span id="footer-year">2026</span> Long Tail Research</span>
     </div></footer>
