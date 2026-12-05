@@ -7,7 +7,7 @@ const { summarizePools, bucketByAge, isLaunchVenue, median, LIQUID_RESERVE_USD }
 const { samplePools, sampleStudy } = require("../lib/sample");
 const { isSolanaAddress, parseTokenAccounts, mergeHoldings } = require("../lib/solana");
 const { buildActionGet, buildActionPost, disabledAction } = require("../lib/actions");
-const { readConfig, megafilterUrl, isPlanLimit } = require("../coingecko");
+const { getConfig } = require("../coingecko");
 
 function poolFixture() {
   return {
@@ -203,22 +203,18 @@ test("blink payloads carry the brief and no transaction", () => {
   assert.equal(get.links.actions.some((action) => action.type === "external-link"), true);
 });
 
-test("config reports a plan without echoing the key, and plan limits are recognized", () => {
-  const config = readConfig({ COINGECKO_API_KEY: "test-key-value", COINGECKO_API_PLAN: "pro" });
+test("config reports a plan without echoing the key", () => {
+  const config = getConfig({ COINGECKO_API_KEY: "test-key-value", COINGECKO_API_PLAN: "pro" });
   assert.equal(config.configured, true);
   assert.equal(config.plan, "pro");
   assert.equal(config.headerName, "x-cg-pro-api-key");
+  assert.equal(config.baseUrl, "https://pro-api.coingecko.com/api/v3/onchain");
   assert.equal(JSON.stringify({ plan: config.plan, configured: config.configured }).includes("test-key-value"), false);
-  const demo = readConfig({ COINGECKO_API_KEY: "demo-key-value", COINGECKO_API_PLAN: "demo" });
-  assert.equal(demo.base, "https://api.coingecko.com/api/v3");
-  assert.equal(readConfig({}).configured, false);
-  const url = megafilterUrl("https://pro-api.coingecko.com/api/v3", { id: "d7", minHour: 24, maxHour: 168 });
-  assert.equal(url.searchParams.get("networks"), "solana");
-  assert.equal(url.searchParams.get("pool_created_hour_min"), "24");
-  assert.equal(url.searchParams.get("pool_created_hour_max"), "168");
-  assert.equal(url.searchParams.get("sort"), "pool_created_at_desc");
-  assert.equal(isPlanLimit({ ok: false, status: 403, payload: {} }), true);
-  assert.equal(isPlanLimit({ ok: true, status: 200, payload: {} }), false);
+  const demo = getConfig({ COINGECKO_API_KEY: "demo-key-value", COINGECKO_API_PLAN: "demo" });
+  assert.equal(demo.baseUrl, "https://api.coingecko.com/api/v3/onchain");
+  assert.equal(demo.headerName, "x-cg-demo-api-key");
+  assert.equal(getConfig({}).configured, false);
+  assert.equal(getConfig({}).plan, "none");
 });
 
 test("the page credits CoinGecko beside the data and does not ship a trade score", () => {

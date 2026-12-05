@@ -20,23 +20,25 @@ npm test
 
 ## Configure live CoinGecko data
 
-Copy `.env.example` to a local env file or set the variables in the shell. Do not commit a real key.
+Copy `.env.example` to a local env file or set the variables in the shell. Do not commit a real key. The browser never receives it.
 
 | Variable | Purpose |
 | --- | --- |
-| `COINGECKO_API_KEY` | Server-only key. The browser never receives it. |
-| `COINGECKO_API_PLAN` | `pro` (default), `analyst`, `lite`, or `demo`. Demo keys use `api.coingecko.com`. Every other plan uses `pro-api.coingecko.com`. |
+| `COINGECKO_API_KEY` | Server-only key. |
+| `COINGECKO_API_PLAN` | `demo` (default), `pro`, `analyst`, or `lite`. Demo uses `api.coingecko.com` and `x-cg-demo-api-key`. The others use `pro-api.coingecko.com` and `x-cg-pro-api-key`. |
 | `SOLANA_RPC_URL` | Optional public JSON-RPC for read-only balances. Defaults to `https://api.mainnet-beta.solana.com`. |
 | `PUBLIC_BASE_URL` | Optional origin used in Blink icon links. Defaults to the request host. |
 | `HOST` / `PORT` | Bind address. Render sets `PORT` and this repo sets `HOST=0.0.0.0`. |
 
-On Render, set `COINGECKO_API_KEY` in the service environment. `render.yaml` declares it with `sync: false` so a Blueprint sync does not overwrite the dashboard secret.
+`render.yaml` declares `COINGECKO_API_KEY` with `sync: false` and does not set `COINGECKO_API_PLAN`, so a Blueprint sync will not overwrite either value in the dashboard. For this service's Pro key, set `COINGECKO_API_PLAN=pro` in the Render environment.
+
+List responses are cached for about a minute and candles for a few minutes, and a stale copy is served if CoinGecko rate-limits a refresh. On the Demo plan, holder rows are the supply distribution from token info. Wallet-level top holders are used on Analyst and above, and the panel stays empty rather than mixing in sample figures when that call is missing. Megafilter and Coin Insights need Analyst or above. If megafilter is rejected, the age study says so and uses new pools.
 
 Megafilter and Coin Insights need an Analyst plan or above. On a plan that rejects megafilter, the age study falls back to new pools and says so on the page.
 
 ## How CoinGecko API is used
 
-The Node server proxies these calls. The key stays in the `x-cg-pro-api-key` or `x-cg-demo-api-key` header and is never written into a response.
+The Node server proxies these calls. The key stays in the request header and is never written into a response. Trending, top, and new pools are loaded together and merged, so one list failing does not hide the others.
 
 | What you see | Endpoint |
 | --- | --- |

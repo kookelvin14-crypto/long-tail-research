@@ -248,15 +248,22 @@ function renderContext() {
     return;
   }
   if (!state.holders.length) {
-    els.holdersPanel.innerHTML = `<article class="context-card"><h3>Holder concentration</h3><p class="muted">No top-address snapshot was returned. Addresses would not be people even if they were.</p></article>`;
+    els.holdersPanel.innerHTML = `<article class="context-card"><h3>Holder concentration</h3><p class="muted">${LT.escapeHtml(state.holderMessage || "No top-address snapshot was returned. Addresses would not be people even if they were.")}</p></article>`;
     return;
   }
+  const distribution = state.holders[0]?.kind === "bucket";
   const share = state.holders.reduce((sum, holder) => sum + (LT.num(holder.percentage) || 0), 0);
   const rows = state.holders.slice(0, 8).map((holder, index) => {
     const percent = Math.max(0, LT.num(holder.percentage) || 0);
     return `<div class="holder-row"><span>${LT.escapeHtml(holder.label || `Address ${index + 1}`)} · ${LT.escapeHtml(LT.shortenAddress(holder.address))}</span><strong>${percent.toFixed(1)}%</strong></div>`;
   }).join("");
-  els.holdersPanel.innerHTML = `<article class="context-card"><h3>Holder concentration</h3><p>Top ${state.holders.length} addresses combine to ${share.toFixed(1)}%.</p><div class="holder-track" role="img" aria-label="Combined share ${share.toFixed(1)} percent">${state.holders.slice(0, 8).map((holder) => `<i style="width:${Math.max(0, Math.min(100, LT.num(holder.percentage) || 0))}%"></i>`).join("")}</div>${rows}<p class="footnote">Addresses are not people. Pool and program accounts can sit near the top.</p><span class="cite">holders[].percentage · GET /onchain/networks/solana/tokens/{token}/top_holders</span></article>`;
+  const holderIntro = distribution
+    ? (state.holderMessage || "Supply distribution from CoinGecko token info. Individual wallets are not included on this plan.")
+    : `Top ${state.holders.length} addresses combine to ${share.toFixed(1)}%.`;
+  const holderCite = distribution
+    ? "holders.distribution_percentage · GET /onchain/networks/solana/tokens/{token}/info"
+    : "holders[].percentage · GET /onchain/networks/solana/tokens/{token}/top_holders";
+  els.holdersPanel.innerHTML = `<article class="context-card"><h3>Holder concentration</h3><p>${LT.escapeHtml(holderIntro)}</p><div class="holder-track" role="img" aria-label="${LT.escapeHtml(holderIntro)}">${state.holders.slice(0, 8).map((holder) => `<i style="width:${Math.max(0, Math.min(100, LT.num(holder.percentage) || 0))}%"></i>`).join("")}</div>${rows}<p class="footnote">Addresses are not people. Pool and program accounts can sit near the top.</p><span class="cite">${holderCite}</span></article>`;
 }
 
 function chartColors() {
@@ -548,6 +555,8 @@ function loadExample() {
   state.insightsStatus = "sample";
   state.study = LT.sampleStudy();
   state.updatedAt = "Illustrative sample";
+  state.marketPools = null;
+  state.marketWarning = "";
   els.dexFilter.value = "all";
   els.query.value = "";
   showMessage("Example loaded. The names are real. The market figures are not.", "success");
@@ -576,16 +585,27 @@ async function selectPool(index) {
   state.insights = [];
   state.insightsStatus = "loading";
   renderAll();
-  const [candles, holders, info] = await Promise.all([
-    api("/api/ohlcv", { poolAddress: pool.poolAddress, tokenAddress: pool.tokenAddress }).catch(() => ({ candles: [] })),
-    api("/api/holders", { tokenAddress: pool.tokenAddress }).catch(() => ({ holders: [] })),
-    api("/api/token-info", { tokenAddress: pool.tokenAddress }).catch(() => ({ info: null }))
+  const [candles, tokenResult] = await Promise.all([
+    api("/api/ohlcv", { poolAddress: pool.poolAddress, tokenAddress: pool.tokenAddress, limit: 30 }).catch(() => ({ rows: [] })),
+    api("/api/token", { tokenAddress: pool.tokenAddress }).catch(() => null)
   ]);
   if (token !== selectionToken) return;
-  pool.history = candles.candles || [];
-  state.holders = holders.holders || [];
-  state.info = info.info || null;
+  pool.history = candles.rows || candles.candles || [];
+  state.holders = tokenResult?.holders || [];
+  state.holderMessage = tokenResult?.holderMessage || "";
+  state.info = tokenResult ? {
+    gtScore: tokenResult.gtScore,
+    mintAuthority: tokenResult.mintAuthority,
+    freezeAuthority: tokenResult.freezeAuthority,
+    holderCount: tokenResult.holderCount,
+    top10Share: tokenResult.top10Share,
+    coinId: tokenResult.coinId || "",
+    imageUrl: tokenResult.imageUrl || "",
+    endpoint: "GET /onchain/networks/solana/tokens/{token}/info",
+    sample: false
+  } : null;
   if (state.info?.imageUrl && !LT.safeHttpsUrl(pool.imageUrl)) pool.imageUrl = state.info.imageUrl;
+  if (candles.warning) showMessage(candles.warning);
   if (state.info?.coinId) {
     const insightPayload = await api("/api/insights", { coinId: state.info.coinId }).catch(() => ({ insights: [], insightsStatus: "unavailable" }));
     if (token !== selectionToken) return;
@@ -606,6 +626,13 @@ function recordRecent(pool) {
   writeList(RECENT_KEY, recent);
 }
 
+function poolsForFeed(pools, feed) {
+  if (feed === "new") return pools.filter((pool) => pool.listedAsNew);
+  if (feed === "top") return pools.filter((pool) => pool.listedAsTop);
+  if (feed === "trending") return pools.filter((pool) => pool.listedAsTrending);
+  return pools;
+}
+
 async function showLiveFeed(feed) {
   if (!state.configured) {
     showMessage("Live feeds need COINGECKO_API_KEY on the server. You are still looking at the illustrative sample.", "error");
@@ -616,12 +643,18 @@ async function showLiveFeed(feed) {
   showMessage("Reading CoinGecko…");
   renderTable();
   try {
-    const payload = await api("/api/markets", { feed });
+    if (!state.marketPools) {
+      const payload = await api("/api/markets");
+      state.marketPools = payload.pools || [];
+      state.marketWarning = payload.warning || "";
+      if (payload.warning) showMessage(payload.warning);
+    }
+    const visible = poolsForFeed(state.marketPools, feed);
     state.holders = [];
     state.info = null;
     state.insights = [];
     state.insightsStatus = "loading";
-    state.pools = payload.pools || [];
+    state.pools = visible;
     state.sample = false;
     state.feed = feed;
     state.filter = "all";
@@ -634,7 +667,7 @@ async function showLiveFeed(feed) {
       renderAll();
       return;
     }
-    showMessage("", "");
+    if (!state.marketWarning) showMessage("", "");
     renderAll();
     await selectPool(0);
   } catch (error) {
